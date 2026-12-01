@@ -53,6 +53,22 @@ if __name__ == "__main__":
     picker.choose(1)
     assert app.selected["id"] == "preview-bedroom"
     assert app.selected["power"] == "Off"
+    # Refresh turns its arrow at least one full turn, then stops upright.
+    import time
+
+    app.refresh_button.cancel_spin()  # Choosing the room refreshed it too.
+    started = time.monotonic()
+    app.refresh()
+    assert app.refresh_button.spinning and app.refresh_button.spin_until is not None
+    while app.refresh_button.spinning and time.monotonic() - started < 5:
+        root.update()
+    elapsed = time.monotonic() - started
+    assert not app.refresh_button.spinning and app.refresh_button.spin_angle() == 0
+    assert app.refresh_button.SPIN_TURN <= elapsed < 5, elapsed
+    app.refresh_button.start_spin()
+    app.refresh_button.destroy()  # A button closed mid-turn leaves no frame scheduled.
+    assert app.refresh_button.spin_job is None
+    app.refresh_button = type(app.refresh_button)(app.all_button.master, "", app.refresh, glyph="refresh", width=48)
     app.set_busy(True)
     assert not app.device_picker.enabled
     app.set_busy(False)

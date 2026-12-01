@@ -311,6 +311,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
 
     def set_busy(self, value):
         self.busy = value
+        if not value:
+            self.refresh_button.stop_spin()
         self.login_view.set_enabled(not value)
         available = self.selected is not None and not value
         for widget in (self.refresh_button, self.all_button, self.discard_button):
