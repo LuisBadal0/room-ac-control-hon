@@ -4,16 +4,19 @@ It opens inside the main window, under the Settings button, over a dimmed page."
 
 import time
 import tkinter as tk
+import webbrowser
 
 from . import __version__
 from .i18n import LANGUAGES, refresh_on_language, tr
 from .smooth import aa_arc, aa_line, aa_oval, aa_rect, aa_text
 from .smooth import texts as canvas_texts
 from .theme import C, blend, font, icon, measure, refresh_on_theme, rounded
+from .update_release import REPOSITORY
 from .updates_view import primary_enabled, primary_label, run_primary, update_message
 from .widgets import Overlay, raise_widget, section_label, switch
 
 WIDTH = 330
+PROJECT_URL = f"https://github.com/{REPOSITORY}"
 LOOKS = (("system", "Follow Windows"), ("light", "Light mode"), ("dark", "Dark mode"))
 # Each preview shows the page colour on its left and right half, and a dial ring.
 PREVIEWS = {
@@ -154,6 +157,13 @@ class SettingsPanel:
         text(46, y + 17, label, -13, ink, weight="black")
         if available:
             self.regions.append(((18, y, 56 + measure(c, label, -13, "black"), y + 34), self.logout))
+        # The project's GitHub page, opposite Sign out.
+        link = "GitHub"
+        right = WIDTH - 18
+        left = right - measure(c, link, -13, "black") - 26
+        text(right, y + 17, link, -13, C.MUTED, "e", "black")
+        icon(c, "github", left + 9, y + 17, C.MUTED, scale=0.62, bg=C.CARD)
+        self.regions.append(((left - 4, y, right, y + 34), self.open_project))
         y += 34 + 18
         # The card itself, behind everything drawn above.
         card = rounded(c, 1, 1, WIDTH - 1, y, 22, fill=C.CARD, outline=C.TRACK)
@@ -274,6 +284,10 @@ class SettingsPanel:
     def motion(self, event):
         inside = any(x1 <= event.x <= x2 and y1 <= event.y <= y2 for (x1, y1, x2, y2), _ in self.regions)
         self.canvas.configure(cursor="hand2" if inside else "")
+
+    def open_project(self):
+        """The project's GitHub page, in the default browser."""
+        webbrowser.open(PROJECT_URL)
 
     def logout(self):
         self.close()

@@ -498,6 +498,37 @@ def icon(canvas, name, x, y, color=None, scale=1, bg=None, tags=(), rotate=0):
             line(x + 7 * math.cos(a), y + 7 * math.sin(a), x + 11 * math.cos(a), y + 11 * math.sin(a), width=3)
         oval(x - 7.5, y - 7.5, x + 7.5, y + 7.5, width=1.8, fill=bg)
         oval(x - 3, y - 3, x + 3, y + 3, width=1.6)
+    elif name == "github":
+        # GitHub's Octocat as an outline, after Lucide's "github" icon (ISC licence), on a 24 px grid.
+        def cubic(p0, p1, p2, p3, steps=8):
+            for i in range(1, steps + 1):
+                t = i / steps
+                u = 1 - t
+                yield tuple(
+                    u**3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t**3 * d
+                    for a, b, c, d in zip(p0, p1, p2, p3, strict=True)
+                )
+
+        outline = [(15, 22), (15, 18)]
+        for curve in (
+            ((15, 18), (15, 16.7), (14.6, 15.4), (14, 14.5)),
+            ((14, 14.5), (17, 14.5), (20, 12.5), (20, 9)),
+            ((20, 9), (20.08, 7.75), (19.73, 6.52), (19, 5.5)),
+            ((19, 5.5), (19.28, 4.35), (19.28, 3.15), (19, 2)),
+            ((19, 2), (19, 2), (18, 2), (16, 3.5)),
+            ((16, 3.5), (13.36, 3), (10.64, 3), (8, 3.5)),
+            ((8, 3.5), (6, 2), (5, 2), (5, 2)),
+            ((5, 2), (4.7, 3.15), (4.7, 4.35), (5, 5.5)),
+            ((5, 5.5), (4.35, 6.55), (4, 7.75), (4, 9)),
+            ((4, 9), (4, 12.5), (7, 14.5), (10, 14.5)),
+            ((10, 14.5), (9.61, 14.99), (9.32, 15.55), (9.15, 16.15)),
+            ((9.15, 16.15), (8.98, 16.75), (8.93, 17.38), (9, 18)),
+        ):
+            outline.extend(cubic(*curve))
+        outline.append((9, 22))
+        tail = [(9, 18), *cubic((9, 18), (4.49, 20), (4, 16), (2, 16))]
+        for points in (outline, tail):
+            line(*(value for px, py in points for value in (x + px - 11, y + py - 12)), width=1.7)
     elif name == "refresh":
         aa_arc(
             canvas, x - 9, y - 9, x + 9, y + 9, start=60, extent=280, style="arc", outline=color, width=1.8, tags=tags

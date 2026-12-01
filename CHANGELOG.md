@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Added
+
+- Settings has a GitHub link, with the GitHub icon, next to Sign out. It opens the project's page in your browser.
+
 ## [0.12.0] - 2026-12-01
 
 ### Added
