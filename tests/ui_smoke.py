@@ -137,6 +137,19 @@ if __name__ == "__main__":
     panel.step_look(-2)
     assert app.i18n.preference == "en" and app.theme_preference == "system"
     assert panel.logout not in [action for box, action in panel.regions]
+    # The GitHub link opens the project page; the browser is replaced here, so nothing opens.
+    import room_ac_control.settings_panel as settings_module
+
+    opened = []
+    real_open = settings_module.webbrowser.open
+    settings_module.webbrowser.open = opened.append
+    try:
+        assert "GitHub" in panel.texts()
+        box = next(box for box, action in panel.regions if action == panel.open_project)
+        panel.click(type("Click", (), {"x": (box[0] + box[2]) / 2, "y": (box[1] + box[3]) / 2})())
+    finally:
+        settings_module.webbrowser.open = real_open
+    assert opened == ["https://github.com/LuisBadal0/room-ac-control-hon"]
     panel.close()
     assert app.password.cget("show") == "•"
     assert matches({"machMode": "1", "silentSleepStatus": "0"}, {"machMode": 1.0, "silentSleepStatus": 0.0})
