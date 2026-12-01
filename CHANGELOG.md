@@ -12,6 +12,7 @@ section above it.
 
 ### Added
 
+- The refresh button on the dashboard spins while the app reads the AC's status, so you can see a refresh is running.
 - Settings has a GitHub link, with the GitHub icon, next to Sign out. It opens the project's page in your browser.
 
 ## [0.12.0] - 2026-12-01

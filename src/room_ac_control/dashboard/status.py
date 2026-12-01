@@ -17,6 +17,8 @@ class StatusMixin:
     def refresh(self):
         if self.busy or not self.selected:
             return
+        # The arrow turns until the status arrives (set_busy(False) stops it), at least once.
+        self.refresh_button.start_spin()
         if self.demo:
             self.show_device(self.selected)
             self.status.set("Preview refreshed. No network connection.")

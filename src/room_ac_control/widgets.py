@@ -1,6 +1,7 @@
 """Ambient building blocks: rounded buttons, switches, a dimmed overlay and a status toast."""
 
 import math
+import time
 import tkinter as tk
 
 from .i18n import refresh_on_language, tr
@@ -128,6 +129,8 @@ class PillButton(tk.Canvas):
         self.tone = tone or (lambda: C.BRAND)
         self.translate, self.surface = translate, bg
         self.enabled, self.hover, self.badge = True, False, None
+        # A spinning glyph (refresh): when it started, and when it ends once asked to stop.
+        self.spin_started = self.spin_until = self.spin_job = None
         # Optional gate: the dashboard highlights buttons only while the AC is on.
         self.hover_when = hover_when
         self.bind("<Button-1>", lambda event: self.invoke())
@@ -138,6 +141,7 @@ class PillButton(tk.Canvas):
         self.bind("<FocusIn>", lambda event: self.draw())
         self.bind("<FocusOut>", lambda event: self.draw())
         self.bind("<Configure>", lambda event: self.draw())
+        self.bind("<Destroy>", lambda event: self.cancel_spin(), add="+")
         refresh_on_theme(self, self.draw)
         refresh_on_language(self, self.draw)
         self.draw()
@@ -161,6 +165,46 @@ class PillButton(tk.Canvas):
     def invoke(self):
         if self.enabled and self.command:
             self.command()
+
+    SPIN_TURN = 0.8  # Seconds for one full turn of the glyph.
+    SPIN_FRAME = 16  # Milliseconds between frames.
+
+    def start_spin(self):
+        """Turn the glyph until stop_spin(); a new start keeps the current turn going."""
+        self.spin_until = None
+        if self.spin_started is None:
+            self.spin_started = time.monotonic()
+            self.spin_frame()
+
+    def stop_spin(self):
+        """Finish the current turn (at least one) so the glyph comes to rest upright."""
+        if self.spin_started is not None and self.spin_until is None:
+            turns = max(1, math.ceil((time.monotonic() - self.spin_started) / self.SPIN_TURN))
+            self.spin_until = self.spin_started + turns * self.SPIN_TURN
+
+    @property
+    def spinning(self):
+        return self.spin_started is not None
+
+    def spin_angle(self):
+        if self.spin_started is None:
+            return 0
+        return 360 * (((time.monotonic() - self.spin_started) / self.SPIN_TURN) % 1)
+
+    def spin_frame(self):
+        self.spin_job = None
+        if self.spin_started is None:
+            return
+        if self.spin_until is not None and time.monotonic() >= self.spin_until:
+            self.spin_started = self.spin_until = None
+        else:
+            self.spin_job = self.after(self.SPIN_FRAME, self.spin_frame)
+        self.draw()
+
+    def cancel_spin(self):
+        if self.spin_job is not None:
+            self.after_cancel(self.spin_job)
+        self.spin_started = self.spin_until = self.spin_job = None
 
     def natural_width(self):
         label = self.label()
@@ -205,7 +249,9 @@ class PillButton(tk.Canvas):
         )
         x = width / 2 - content / 2 if label else width / 2
         if self.glyph:
-            icon(self, self.glyph, x + 8 if label else x, height / 2, ink, scale=0.62, bg=fill)
+            icon(
+                self, self.glyph, x + 8 if label else x, height / 2, ink, scale=0.62, bg=fill, rotate=self.spin_angle()
+            )
             x += 24
         if label:
             aa_text(self, x, height / 2, text=label, anchor="w", fill=ink, font=font(self.size, "bold"))
