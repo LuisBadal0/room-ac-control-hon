@@ -15,7 +15,11 @@ def normalized(value):
         return str(value)
 
 
-def mode_key(snapshot, changes=None):
+LAST_MODE = "last-mode"  # The profile holding the mode (and Night) used last on an AC.
+
+
+def mode_identity(snapshot, changes=None):
+    """The mode code and whether Night is on, after `changes`; Night counts only in Cool and Heat."""
     changes = changes or {}
     modes = snapshot.get("modes", {})
     spec = snapshot.get("controls", {}).get("machMode", {})
@@ -27,7 +31,12 @@ def mode_key(snapshot, changes=None):
     mode = code(changes.get("machMode", current))
     sleep = snapshot.get("controls", {}).get("silentSleepStatus", {})
     night = code(changes.get("silentSleepStatus", sleep.get("value") if sleep.get("reported") else 0))
-    return f"mode:{mode}:night:{int(mode in {'1', '4'} and night == '1')}"
+    return mode, mode in {"1", "4"} and night == "1"
+
+
+def mode_key(snapshot, changes=None):
+    mode, night = mode_identity(snapshot, changes)
+    return f"mode:{mode}:night:{int(night)}"
 
 
 def supported(spec, value):
@@ -74,10 +83,13 @@ class ProgramMemory:
     def remember_mode(self, snapshot, explicit=None):
         if snapshot.get("power") != "On" and not explicit:
             return
+        running = snapshot.get("power") == "On"
+        # An off AC's reported values are not settings it ran with: keep only what was sent.
         values = {
             key: normalized(spec["value"])
             for key, spec in snapshot.get("controls", {}).items()
-            if key not in EXCLUDED
+            if running
+            and key not in EXCLUDED
             and spec.get("reported")
             and function_group(key, label=spec["label"]) != "maintenance"
         }
@@ -89,8 +101,37 @@ class ProgramMemory:
             }
         )
         self.save(snapshot["id"], mode_key(snapshot, explicit), values)
+        if not running and "machMode" not in (explicit or {}):
+            return  # A switch such as self-clean sent while off does not choose a mode.
+        mode, night = mode_identity(snapshot, explicit)
+        controls = snapshot.get("controls", {})
+        if "machMode" in controls and supported(controls["machMode"], mode):
+            # Both keys every time: the saved profile is merged, so an old Night must be overwritten.
+            last = {"machMode": mode}
+            if "silentSleepStatus" in controls:
+                last["silentSleepStatus"] = str(int(night))
+            self.save(snapshot["id"], LAST_MODE, last)
+
+    def last_mode(self, snapshot):
+        """The mode (and Night) last used on this AC while it is off, to turn it on in; else {}.
+
+        The AC may report another mode once it is off, so the one it last ran in is kept here."""
+        if snapshot.get("power") == "On":
+            return {}
+        controls = snapshot.get("controls", {})
+        saved = self.state.profile(self.account, snapshot.get("id"), LAST_MODE)
+        last = {key: value for key, value in saved.items() if key in controls and supported(controls[key], value)}
+        if "machMode" not in last:
+            return {}
+        if code(last["machMode"]) not in {"1", "4"}:
+            last.pop("silentSleepStatus", None)  # Night is only part of Cool and Heat.
+        return last
 
     def mode_values(self, snapshot, patch):
+        """The remembered settings of the mode in `patch`, or, when it names no mode, of the mode the
+        AC runs in: the reported one while it is on, the one last used while it is off."""
+        if "machMode" not in patch:
+            patch = {**self.last_mode(snapshot), **patch}
         values = self.state.profile(self.account, snapshot["id"], mode_key(snapshot, patch))
         controls = snapshot.get("controls", {})
         restored = {

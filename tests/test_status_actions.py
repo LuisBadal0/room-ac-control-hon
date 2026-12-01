@@ -3,6 +3,8 @@
 import unittest
 
 from room_ac_control.dashboard.status import StatusMixin
+from room_ac_control.program_memory import ProgramMemory
+from room_ac_control.secure_state import SecureState
 from room_ac_control.worker import UNKNOWN_OUTCOME
 
 
@@ -36,6 +38,7 @@ class Dashboard(StatusMixin):
         self.refresh_epoch, self.auto_inflight = 0, False
         self.status = Text()
         self.worker = FakeWorker()
+        self.memory = ProgramMemory(SecureState(persistent=False))
         self.errors = []
 
     def set_busy(self, value):

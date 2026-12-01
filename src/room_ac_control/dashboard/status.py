@@ -93,6 +93,9 @@ class StatusMixin:
             requested = self.memory.mode_values(self.selected, requested)
         if action == "apply":
             action = "configure"  # Settings change with the AC on or off, as in hOn.
+            # Off, the window shows the mode it last ran in; keep the changes with that mode.
+            if "machMode" not in requested:
+                requested = {**self.memory.last_mode(self.selected), **requested}
         # Results requested before this command must not overwrite its selection.
         self.refresh_epoch += 1
         # The AC turning on or off in the next minutes is this command, not news.

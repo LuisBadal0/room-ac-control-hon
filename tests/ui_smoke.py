@@ -329,5 +329,36 @@ if __name__ == "__main__":
     app.choice_panel.choose(next(option["value"] for option in app.choice_panel.options if option["label"] == "Cool"))
     assert app.mode.get() == "Cool"
     assert "silentSleepStatus" not in app.dirty
+    # Off, the window shows the mode the AC last ran in and turns it on with that mode's settings.
+    app.discard()
+    app.memory.use_account("sample@example.test")
+    running = demo_device()
+    running["controls"]["machMode"]["value"] = "4"
+    running["controls"]["tempSel"]["value"] = "27"
+    app.memory.remember_mode(running)
+    off = demo_device()
+    off["power"] = "Off"
+    off["controls"]["machMode"]["value"] = "0"
+    app.show_device(off)
+    assert app.mode.get() == "Heat" and float(app.temp.get()) == 27 and app.current("machMode") == "4"
+    app.staged("tempSel", "27")
+    assert not app.dirty  # Already what turning on uses.
+    app.step_temp(-1)
+    assert app.dirty == {"tempSel": "26.0"}
+    assert app.memory.last_mode(app.selected) == {"machMode": "4", "silentSleepStatus": "0"}
+    app.discard()
+    # Another mode with no remembered settings shows what the off AC reports, not Heat Night's.
+    night = demo_device()
+    night["controls"]["machMode"]["value"] = "4"
+    night["controls"]["silentSleepStatus"]["value"] = "1"
+    night["controls"]["windSpeed"]["value"] = "1"
+    app.memory.remember_mode(night)
+    off["controls"]["windSpeed"]["value"] = "5"
+    app.show_device(off)
+    assert app.mode.get() == "Heat Night" and app.fan.get() == "High"
+    app.stage_patch(app.memory.mode_values(app.selected, {"machMode": "6"}))
+    assert app.mode.get() == "Fan" and app.fan.get() == "Auto" and str(app.current("silentSleepStatus")) == "0"
+    app.discard()
+    assert app.mode.get() == "Heat Night"
     print("Dashboard, temperature staging, Eco, all-functions view and busy states passed.")
     app.close()
