@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Added
+
+- The refresh button on the dashboard spins while the app reads the AC's status, so you can see a refresh is running.
+
 ## [0.12.0] - 2026-12-01
 
 ### Added
