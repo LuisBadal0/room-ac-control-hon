@@ -347,5 +347,18 @@ if __name__ == "__main__":
     assert app.dirty == {"tempSel": "26.0"}
     assert app.memory.last_mode(app.selected) == {"machMode": "4", "silentSleepStatus": "0"}
     app.discard()
+    # Another mode with no remembered settings shows what the off AC reports, not Heat Night's.
+    night = demo_device()
+    night["controls"]["machMode"]["value"] = "4"
+    night["controls"]["silentSleepStatus"]["value"] = "1"
+    night["controls"]["windSpeed"]["value"] = "1"
+    app.memory.remember_mode(night)
+    off["controls"]["windSpeed"]["value"] = "5"
+    app.show_device(off)
+    assert app.mode.get() == "Heat Night" and app.fan.get() == "High"
+    app.stage_patch(app.memory.mode_values(app.selected, {"machMode": "6"}))
+    assert app.mode.get() == "Fan" and app.fan.get() == "Auto" and str(app.current("silentSleepStatus")) == "0"
+    app.discard()
+    assert app.mode.get() == "Heat Night"
     print("Dashboard, temperature staging, Eco, all-functions view and busy states passed.")
     app.close()

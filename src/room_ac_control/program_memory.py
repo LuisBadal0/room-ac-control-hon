@@ -83,10 +83,13 @@ class ProgramMemory:
     def remember_mode(self, snapshot, explicit=None):
         if snapshot.get("power") != "On" and not explicit:
             return
+        running = snapshot.get("power") == "On"
+        # An off AC's reported values are not settings it ran with: keep only what was sent.
         values = {
             key: normalized(spec["value"])
             for key, spec in snapshot.get("controls", {}).items()
-            if key not in EXCLUDED
+            if running
+            and key not in EXCLUDED
             and spec.get("reported")
             and function_group(key, label=spec["label"]) != "maintenance"
         }
@@ -98,11 +101,14 @@ class ProgramMemory:
             }
         )
         self.save(snapshot["id"], mode_key(snapshot, explicit), values)
+        if not running and "machMode" not in (explicit or {}):
+            return  # A switch such as self-clean sent while off does not choose a mode.
         mode, night = mode_identity(snapshot, explicit)
-        modes = snapshot.get("controls", {}).get("machMode")
-        if modes and supported(modes, mode):
+        controls = snapshot.get("controls", {})
+        if "machMode" in controls and supported(controls["machMode"], mode):
+            # Both keys every time: the saved profile is merged, so an old Night must be overwritten.
             last = {"machMode": mode}
-            if mode in {"1", "4"} and "silentSleepStatus" in snapshot.get("controls", {}):
+            if "silentSleepStatus" in controls:
                 last["silentSleepStatus"] = str(int(night))
             self.save(snapshot["id"], LAST_MODE, last)
 
@@ -115,7 +121,11 @@ class ProgramMemory:
         controls = snapshot.get("controls", {})
         saved = self.state.profile(self.account, snapshot.get("id"), LAST_MODE)
         last = {key: value for key, value in saved.items() if key in controls and supported(controls[key], value)}
-        return last if "machMode" in last else {}
+        if "machMode" not in last:
+            return {}
+        if code(last["machMode"]) not in {"1", "4"}:
+            last.pop("silentSleepStatus", None)  # Night is only part of Cool and Heat.
+        return last
 
     def mode_values(self, snapshot, patch):
         """The remembered settings of the mode in `patch`, or, when it names no mode, of the mode the

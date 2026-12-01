@@ -333,7 +333,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.devices[self.device_picker.current()] = device
         self.dirty = pending
         self.pending_changes = dict(device.get("pending_changes", {}))
-        self.resume = self.memory.mode_values(device, {}) if device.get("power") != "On" else {}
+        self.update_resume()
         displayed = {**self.resume, **self.pending_changes, **pending}
         self.mode.set(mode_label(device, displayed))
         fan_value = displayed.get("windSpeed", device.get("controls", {}).get("windSpeed", {}).get("value"))
@@ -410,8 +410,25 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
             self.dirty[key] = str(value)
         self.show_staged(key, value)
 
+    def update_resume(self):
+        """While the AC is off, what turning it on sends: the mode staged, or else the one it last
+        ran in, with that mode's remembered settings."""
+        if not self.selected or self.selected.get("power") == "On":
+            self.resume = {}
+            return
+        chosen = {key: value for key, value in self.dirty.items() if key in {"machMode", "silentSleepStatus"}}
+        # The staged mode stays an edit, so choosing it again is not mistaken for no change.
+        restored = self.memory.mode_values(self.selected, chosen)
+        self.resume = {key: value for key, value in restored.items() if key not in chosen}
+
     def show_staged(self, key, value):
         if key in {"machMode", "silentSleepStatus"}:
+            if self.selected.get("power") != "On":
+                # Another mode while off: show its remembered settings, as turning on sends them.
+                self.update_resume()
+                for name in ("windSpeed", "tempSel"):
+                    if name not in self.dirty and self.current(name) is not None:
+                        self.show_staged(name, self.current(name))
             self.mode.set(mode_label(self.selected, {**self.resume, **self.pending_changes, **self.dirty}))
         if key == "windSpeed":
             self.fan.set(next((label for label, v in self.selected["fans"].items() if equal(v, value)), "Other"))

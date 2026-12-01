@@ -160,6 +160,26 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.memory.last_mode(self.switched_off()), {})
         self.assertNotIn("machMode", self.memory.mode_values(self.switched_off(), {}))
 
+    async def test_night_from_an_earlier_mode_is_not_kept_with_the_next_one(self):
+        self.memory.remember_mode(self.configuration("Heat", 28, night="1"))
+        fan = self.configuration("Cool", 22, night="1")
+        fan["controls"]["machMode"]["value"] = "6"
+        self.memory.remember_mode(fan)
+        self.memory.remember_mode(self.configuration("Cool", 22))
+        self.assertEqual(self.memory.last_mode(self.switched_off()), {"machMode": "1", "silentSleepStatus": "0"})
+
+    async def test_settings_sent_while_off_keep_the_rest_of_the_mode_and_the_last_mode(self):
+        self.memory.remember_mode(self.configuration("Heat", 28, "1"))
+        off = self.switched_off()
+        off["controls"]["windSpeed"]["value"] = "5"
+        # Self-clean while off chooses no mode; the AC's reported Auto must not replace Heat.
+        self.memory.remember_mode(off, {"selfCleaningStatus": "1"})
+        self.assertEqual(self.memory.last_mode(off)["machMode"], "4")
+        # A temperature applied while off keeps Heat's remembered fan, not the fan the off AC reports.
+        self.memory.remember_mode(off, {"machMode": "4", "silentSleepStatus": "0", "tempSel": "26"})
+        restored = self.memory.mode_values(off, {})
+        self.assertEqual((restored["tempSel"], restored["windSpeed"]), ("26", "1"))
+
     async def test_turning_on_from_the_window_sends_the_last_mode(self):
         self.memory.remember_mode(self.configuration("Heat", 27))
         device, api = make_device(power="0")
