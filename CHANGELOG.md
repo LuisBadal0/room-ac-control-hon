@@ -10,6 +10,8 @@ section above it.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-01
+
 ### Added
 
 - The app remembers the mode the AC last ran in, with its temperature, fan speed and other settings. When the AC is off, the dashboard and tray show that mode, and the power button, the tray and on-timers turn the AC on in it, even after you close and reopen the app. Pick another mode before turning on to use that one instead.
