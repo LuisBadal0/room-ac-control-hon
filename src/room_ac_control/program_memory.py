@@ -15,7 +15,11 @@ def normalized(value):
         return str(value)
 
 
-def mode_key(snapshot, changes=None):
+LAST_MODE = "last-mode"  # The profile holding the mode (and Night) used last on an AC.
+
+
+def mode_identity(snapshot, changes=None):
+    """The mode code and whether Night is on, after `changes`; Night counts only in Cool and Heat."""
     changes = changes or {}
     modes = snapshot.get("modes", {})
     spec = snapshot.get("controls", {}).get("machMode", {})
@@ -27,7 +31,12 @@ def mode_key(snapshot, changes=None):
     mode = code(changes.get("machMode", current))
     sleep = snapshot.get("controls", {}).get("silentSleepStatus", {})
     night = code(changes.get("silentSleepStatus", sleep.get("value") if sleep.get("reported") else 0))
-    return f"mode:{mode}:night:{int(mode in {'1', '4'} and night == '1')}"
+    return mode, mode in {"1", "4"} and night == "1"
+
+
+def mode_key(snapshot, changes=None):
+    mode, night = mode_identity(snapshot, changes)
+    return f"mode:{mode}:night:{int(night)}"
 
 
 def supported(spec, value):
@@ -89,8 +98,30 @@ class ProgramMemory:
             }
         )
         self.save(snapshot["id"], mode_key(snapshot, explicit), values)
+        mode, night = mode_identity(snapshot, explicit)
+        modes = snapshot.get("controls", {}).get("machMode")
+        if modes and supported(modes, mode):
+            last = {"machMode": mode}
+            if mode in {"1", "4"} and "silentSleepStatus" in snapshot.get("controls", {}):
+                last["silentSleepStatus"] = str(int(night))
+            self.save(snapshot["id"], LAST_MODE, last)
+
+    def last_mode(self, snapshot):
+        """The mode (and Night) last used on this AC while it is off, to turn it on in; else {}.
+
+        The AC may report another mode once it is off, so the one it last ran in is kept here."""
+        if snapshot.get("power") == "On":
+            return {}
+        controls = snapshot.get("controls", {})
+        saved = self.state.profile(self.account, snapshot.get("id"), LAST_MODE)
+        last = {key: value for key, value in saved.items() if key in controls and supported(controls[key], value)}
+        return last if "machMode" in last else {}
 
     def mode_values(self, snapshot, patch):
+        """The remembered settings of the mode in `patch`, or, when it names no mode, of the mode the
+        AC runs in: the reported one while it is on, the one last used while it is off."""
+        if "machMode" not in patch:
+            patch = {**self.last_mode(snapshot), **patch}
         values = self.state.profile(self.account, snapshot["id"], mode_key(snapshot, patch))
         controls = snapshot.get("controls", {})
         restored = {

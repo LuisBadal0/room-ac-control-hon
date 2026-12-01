@@ -49,7 +49,7 @@ class WindowMixin:
             reading = self.i18n.number(f"{float(device['room']):.1f}") + "°"
         except (TypeError, ValueError):
             reading = ""
-        mode = mode_label(device)
+        mode = mode_label(device, self.resume)  # While off, the mode turning it on uses.
         eco = device.get("controls", {}).get("ecoMode")
         presets = self.tray_presets()
         self.set_tray_state(

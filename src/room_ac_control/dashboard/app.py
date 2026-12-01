@@ -89,6 +89,9 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.busy, self.dirty = False, {}
         self.turbo_staged: dict[str, dict[str, str]] = {}
         self.pending_changes = {}
+        # While the AC is off: the mode it last ran in and that mode's settings, which turning
+        # it on uses, shown instead of what the AC reports.
+        self.resume = {}
         self.hits = []
         self.dialog = None
         self.dialog_view = None
@@ -330,7 +333,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.devices[self.device_picker.current()] = device
         self.dirty = pending
         self.pending_changes = dict(device.get("pending_changes", {}))
-        displayed = {**self.pending_changes, **pending}
+        self.resume = self.memory.mode_values(device, {}) if device.get("power") != "On" else {}
+        displayed = {**self.resume, **self.pending_changes, **pending}
         self.mode.set(mode_label(device, displayed))
         fan_value = displayed.get("windSpeed", device.get("controls", {}).get("windSpeed", {}).get("value"))
         self.fan.set(next((label for label, value in device["fans"].items() if equal(value, fan_value)), device["fan"]))
@@ -356,6 +360,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
             self.selected = self.devices[self.device_picker.current()]
             self.dirty = {}
             self.pending_changes = {}
+            self.resume = {}
             self.refresh()
 
     def staged(self, key, value):
@@ -394,7 +399,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
 
     def stage_value(self, key, value):
         spec = self.selected.get("controls", {}).get(key)
-        if spec and spec.get("reported") and equal(value, self.pending_changes.get(key, spec["value"])):
+        if spec and spec.get("reported") and equal(value, self.shown(key, spec)):
             if self.dirty.pop(key, None) is not None:
                 # Back to what the AC reports: undo the switches Turbo's rule turned off for it.
                 for name, off in self.turbo_staged.pop(key, {}).items():
@@ -407,7 +412,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
 
     def show_staged(self, key, value):
         if key in {"machMode", "silentSleepStatus"}:
-            self.mode.set(mode_label(self.selected, {**self.pending_changes, **self.dirty}))
+            self.mode.set(mode_label(self.selected, {**self.resume, **self.pending_changes, **self.dirty}))
         if key == "windSpeed":
             self.fan.set(next((label for label, v in self.selected["fans"].items() if equal(v, value)), "Other"))
         if key == "tempSel":
@@ -418,5 +423,11 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
             return self.dirty[key]
         if key in self.pending_changes:
             return self.pending_changes[key]
+        if key in self.resume:
+            return self.resume[key]
         spec = self.selected.get("controls", {}).get(key)
         return spec.get("value") if spec and spec.get("reported") else None
+
+    def shown(self, key, spec):
+        """The value shown for a setting before any edit: awaited, resumed on power-on, or reported."""
+        return self.pending_changes.get(key, self.resume.get(key, spec["value"]))

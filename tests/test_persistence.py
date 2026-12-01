@@ -127,6 +127,51 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
             self.memory.mode_values(self.snapshot, {"machMode": "1", "silentSleepStatus": "0"})["tempSel"], "26"
         )
 
+    def switched_off(self, mode="0"):
+        """The AC off, reporting another mode than the one it last ran in, as some units do."""
+        snapshot = copy.deepcopy(self.snapshot)
+        snapshot["power"] = "Off"
+        snapshot["controls"]["machMode"]["value"] = mode
+        snapshot["controls"]["silentSleepStatus"]["value"] = "0"
+        return snapshot
+
+    async def test_an_off_ac_turns_on_in_the_mode_and_settings_it_last_ran_in(self):
+        self.memory.remember_mode(self.configuration("Cool", 22))
+        self.memory.remember_mode(self.configuration("Heat", 28, "1", night="1"))
+        off = self.switched_off()
+        self.assertEqual(self.memory.last_mode(off), {"machMode": "4", "silentSleepStatus": "1"})
+        restored = self.memory.mode_values(off, {})
+        self.assertEqual((restored["machMode"], restored["tempSel"], restored["windSpeed"]), ("4", "28", "1"))
+        # A mode chosen before turning on wins over the remembered one.
+        self.assertEqual(self.memory.mode_values(off, {"machMode": "1", "silentSleepStatus": "0"})["tempSel"], "22")
+        # While the AC runs, its reported mode is the one in use.
+        self.assertEqual(self.memory.last_mode(self.snapshot), {})
+        self.assertEqual(self.memory.mode_values(self.snapshot, {})["tempSel"], "22")
+
+    async def test_last_mode_skips_night_outside_cool_and_heat_and_is_kept_per_account(self):
+        fan = copy.deepcopy(self.configuration("Cool", 22))
+        fan["controls"]["machMode"]["value"] = "6"
+        self.memory.remember_mode(fan)
+        self.assertEqual(self.memory.last_mode(self.switched_off()), {"machMode": "6"})
+        # A setting sent while off counts as choosing that mode.
+        self.memory.remember_mode(self.switched_off(), {"machMode": "3", "tempSel": "25"})
+        self.assertEqual(self.memory.last_mode(self.switched_off()), {"machMode": "3"})
+        self.memory.use_account("other@example.test")
+        self.assertEqual(self.memory.last_mode(self.switched_off()), {})
+        self.assertNotIn("machMode", self.memory.mode_values(self.switched_off(), {}))
+
+    async def test_turning_on_from_the_window_sends_the_last_mode(self):
+        self.memory.remember_mode(self.configuration("Heat", 27))
+        device, api = make_device(power="0")
+        await device.update(force=True)
+        off = describe(device)
+        off["controls"]["machMode"]["value"] = "0"
+        controller = Controller(memory=self.memory)
+        controller.devices[device.unique_id] = device
+        await controller.action(device.unique_id, "on", self.memory.mode_values(off, {}))
+        sent = api.sent[-1][1]
+        self.assertEqual((str(sent["onOffStatus"]), str(sent["machMode"]), str(sent["tempSel"])), ("1", "4", "27"))
+
     async def test_native_preset_parameters_are_saved_per_category(self):
         spec = self.snapshot["controls"]["tempSel"]
         cool = {"category": "iot_cool", "parameters": [spec]}
