@@ -10,6 +10,8 @@ section above it.
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-04
+
 ### Changed
 
 - The app uses about a quarter less memory, and its short peaks while drawing are about a third lower: the hOn cloud libraries load when you first sign in, the update download code loads when it is first needed, large panels are drawn in bands, and the window forgets drawings it no longer shows.
