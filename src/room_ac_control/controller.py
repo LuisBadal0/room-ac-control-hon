@@ -5,10 +5,6 @@ import time
 from contextlib import suppress
 from datetime import UTC, datetime
 
-import aiohttp
-from pyhon.appliance import HonAppliance
-from pyhon.connection.api import HonAPI
-
 from .ac_commands import execute_function, send_action
 from .ac_model import (
     AIR_QUALITY,
@@ -37,7 +33,6 @@ from .ac_model import (
     sensors,
     validate,
 )
-from .live_updates import CloudUpdates
 
 # The device model and commands live in ac_model and ac_commands; importing them from
 # here keeps working.
@@ -197,6 +192,12 @@ class Controller:
         return runs_from_history(await self.api.load_command_history(device))
 
     async def connect(self, email, password):
+        # pyhOn and aiohttp are only needed once someone signs in, and loading them
+        # costs a few megabytes; reading them here keeps the sign-in screen light.
+        import aiohttp
+        from pyhon.appliance import HonAppliance
+        from pyhon.connection.api import HonAPI
+
         await self.close()
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35))
         try:
@@ -384,6 +385,9 @@ class Controller:
         return message
 
     async def watch_updates(self):
+        # The MQTT client pulls in awsiot and awscrt, so it is read only once a watch starts.
+        from .live_updates import CloudUpdates
+
         loop = asyncio.get_running_loop()
         while self.api is not None:
             listener = None

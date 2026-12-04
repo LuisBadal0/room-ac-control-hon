@@ -4,9 +4,6 @@ import asyncio
 import queue
 import threading
 
-import aiohttp
-from pyhon.exceptions import HonAuthenticationError, NoAuthenticationException
-
 from .controller import ControlError, Controller
 from .diagnostics import diagnostics, quiet_library_logs
 
@@ -60,6 +57,10 @@ class Worker:
                     result = await asyncio.wait_for(coroutine, timeout=TIMEOUTS.get(operation, TIMEOUT))
                     self.results.put((callback, result, None, operation))
                 except Exception as error:
+                    # Only a failure needs these libraries, which load on sign-in instead of startup.
+                    from aiohttp import ClientError
+                    from pyhon.exceptions import HonAuthenticationError, NoAuthenticationException
+
                     diagnostics.record("cloud_operation_failed", error)
                     if isinstance(error, ControlError):
                         text = str(error)
@@ -67,7 +68,7 @@ class Worker:
                         text = "Cloud sign-in failed. Check your email and password. Social sign-in may require an hOn email/password account."
                     elif operation == "login" and isinstance(error, TimeoutError):
                         text = "Signing in took too long. Check internet access and try again."
-                    elif isinstance(error, (aiohttp.ClientError, TimeoutError, OSError)):
+                    elif isinstance(error, (ClientError, TimeoutError, OSError)):
                         text = "Could not reach the cloud service. Check internet access and try again."
                     else:
                         text = f"The cloud service returned an unexpected response ({type(error).__name__}). The community integration may need updating."

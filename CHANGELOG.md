@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Changed
+
+- The app uses less memory: the hOn cloud library, its web client and the notification client now load when you first sign in rather than when the app starts, large panels are drawn in bands instead of holding a copy many times their size, and the drawing code forgets the parts of the window that were removed.
+
 ## [0.13.0] - 2026-12-01
 
 ### Added

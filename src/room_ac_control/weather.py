@@ -8,8 +8,6 @@ It is read-only, and the place name and coordinates in it are never kept.
 
 import math
 
-import aiohttp
-
 # hOn tries its cached API first, then the main one.
 URLS = (
     "https://api-cache-iot.he.services/commands/v1/weather",
@@ -87,6 +85,9 @@ def summary(payload):
 
 async def load(handler, device):
     """Ask hOn's weather service for the AC's location; the main API is tried if the cache fails."""
+    # aiohttp is only needed to ask the service; the readings below are read without it.
+    import aiohttp
+
     params = {"macAddress": device.mac_address, "phoneLanguage": "en"}
     failure: Exception = ConnectionError("No weather service answered")
     for url in URLS:

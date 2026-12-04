@@ -11,6 +11,11 @@ import tkinter as tk
 from PIL import Image, ImageDraw, ImageTk
 
 SUPERSAMPLE = 4
+# A shape whose supersampled copy would be larger than this is drawn in bands of BAND_ROWS
+# rows instead. A large card is the biggest picture the app makes, four times its width and
+# height, and it is only ever scaled back down.
+SUPERSAMPLED_LIMIT = 4 * 1024 * 1024
+BAND_ROWS = 64
 
 
 def _images(canvas):
@@ -20,6 +25,22 @@ def _images(canvas):
 
 # Rendered images kept for reuse. Past this, images no widget shows are dropped.
 CACHE_LIMIT = 4000
+
+# Tk never reuses a canvas item id, so a registry of items grows with every redraw.
+# Entries of deleted items are pruned once a registry reaches this size, and the next
+# prune then waits until it has doubled, so a canvas full of items does not prune on
+# every draw.
+PRUNE_LIMIT = 400
+
+
+def _prune(canvas, registry):
+    """Forget the entries of canvas items that were deleted, instead of keeping them forever."""
+    if len(registry) < canvas.__dict__.get("smooth_prune", PRUNE_LIMIT):
+        return
+    alive = set(canvas.find_all())
+    for stale in [key for key in registry if key not in alive]:
+        del registry[stale]
+    canvas.__dict__["smooth_prune"] = max(PRUNE_LIMIT, 2 * len(registry))
 
 
 def _keep(canvas, key, photo):
@@ -165,7 +186,33 @@ def _extent(ops):
 def _render(ops, left, top, right, bottom):
     s = SUPERSAMPLE
     width, height = max(1, right - left), max(1, bottom - top)
-    image = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
+    if width * height * s * s * 4 <= SUPERSAMPLED_LIMIT:
+        image = Image.new("RGBA", (width * s, height * s), (0, 0, 0, 0))
+        _paint(image, ops, left, top)
+        return image.resize((width, height), Image.Resampling.LANCZOS)
+    # A large shape is drawn in bands of BAND_ROWS rows. Its supersampled copy is the
+    # largest allocation the app makes and is only ever scaled down again, so each band is
+    # scaled on its own. A band carries a margin of the rows above and below it, so its
+    # scaling sees the same neighbours it would in one picture, and the margin is a whole
+    # number of scaling steps, so the bands join without a seam. Only the outermost, faded
+    # rows at the top and bottom of the whole shape can land a step or two away from where
+    # one picture would put them in the 255 alpha values.
+    image = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+    margin = 3 * s  # LANCZOS looks three scaled rows either side of a row.
+    for first in range(0, height, BAND_ROWS):
+        last = min(first + BAND_ROWS, height)
+        start, end = max(0, first * s - margin), min(height * s, last * s + margin)
+        band = Image.new("RGBA", (width * s, end - start), (0, 0, 0, 0))
+        _paint(band, ops, left, top + start / s)
+        part = band.resize((width, (end - start) // s), Image.Resampling.LANCZOS)
+        above = (first * s - start) // s
+        image.paste(part.crop((0, above, width, above + last - first)), (0, first))
+    return image
+
+
+def _paint(image, ops, left, top):
+    """Draw the recorded shapes into `image`, whose top left corner is (left, top) in their space."""
+    s = SUPERSAMPLE
     draw = ImageDraw.Draw(image)
     at = lambda values: [(value - (left if index % 2 == 0 else top)) * s for index, value in enumerate(values)]
     for kind, coords, options in ops:
@@ -250,7 +297,6 @@ def _render(ops, left, top, right, bottom):
                 draw.chord(box, first, last, fill=fill, outline=outline)
             else:
                 draw.pieslice(box, first, last, fill=fill, outline=outline)
-    return image.resize((width, height), Image.Resampling.LANCZOS)
 
 
 def sprite(canvas, ops, tags=(), state=None):
@@ -265,10 +311,7 @@ def sprite(canvas, ops, tags=(), state=None):
     options = {"state": state} if state else {}
     item = canvas.create_image(left, top, image=photo, anchor="nw", tags=tags, **options)
     registry = canvas.__dict__.setdefault("smooth_items", {})
-    if len(registry) > 3000:
-        alive = set(canvas.find_all())
-        for stale in [key for key in registry if key not in alive]:
-            del registry[stale]
+    _prune(canvas, registry)
     registry[item] = ops
     return item
 
@@ -523,10 +566,7 @@ def aa_text(
         round(left), round(top), image=photo, anchor="nw", tags=tags, **({"state": state} if state else {})
     )
     labels = canvas.__dict__.setdefault("smooth_texts", {})
-    if len(labels) > 3000:  # Forget texts whose canvas items were deleted, as sprite() does.
-        alive = set(canvas.find_all())
-        for stale in [key for key in labels if key not in alive]:
-            del labels[stale]
+    _prune(canvas, labels)
     labels[item] = {
         "x": x,
         "y": y,
