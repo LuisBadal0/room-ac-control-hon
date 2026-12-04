@@ -33,14 +33,18 @@ CACHE_LIMIT = 4000
 PRUNE_LIMIT = 400
 
 
-def _prune(canvas, registry):
-    """Forget the entries of canvas items that were deleted, instead of keeping them forever."""
-    if len(registry) < canvas.__dict__.get("smooth_prune", PRUNE_LIMIT):
+def _prune(canvas, name):
+    """Forget the entries of canvas items that were deleted, instead of keeping them forever.
+
+    `name` is the registry's attribute on the canvas; each registry keeps its own threshold."""
+    registry = canvas.__dict__.setdefault(name, {})
+    limit = f"{name}_prune"
+    if len(registry) < canvas.__dict__.get(limit, PRUNE_LIMIT):
         return
     alive = set(canvas.find_all())
     for stale in [key for key in registry if key not in alive]:
         del registry[stale]
-    canvas.__dict__["smooth_prune"] = max(PRUNE_LIMIT, 2 * len(registry))
+    canvas.__dict__[limit] = max(PRUNE_LIMIT, 2 * len(registry))
 
 
 def _keep(canvas, key, photo):
@@ -311,7 +315,7 @@ def sprite(canvas, ops, tags=(), state=None):
     options = {"state": state} if state else {}
     item = canvas.create_image(left, top, image=photo, anchor="nw", tags=tags, **options)
     registry = canvas.__dict__.setdefault("smooth_items", {})
-    _prune(canvas, registry)
+    _prune(canvas, "smooth_items")
     registry[item] = ops
     return item
 
@@ -566,7 +570,7 @@ def aa_text(
         round(left), round(top), image=photo, anchor="nw", tags=tags, **({"state": state} if state else {})
     )
     labels = canvas.__dict__.setdefault("smooth_texts", {})
-    _prune(canvas, labels)
+    _prune(canvas, "smooth_texts")
     labels[item] = {
         "x": x,
         "y": y,

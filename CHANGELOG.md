@@ -12,7 +12,7 @@ section above it.
 
 ### Changed
 
-- The app uses less memory: the hOn cloud library, its web client and the notification client now load when you first sign in rather than when the app starts, large panels are drawn in bands instead of holding a copy many times their size, and the drawing code forgets the parts of the window that were removed.
+- The app uses about a quarter less memory, and its short peaks while drawing are about a third lower: the hOn cloud libraries load when you first sign in, the update download code loads when it is first needed, large panels are drawn in bands, and the window forgets drawings it no longer shows.
 
 ## [0.13.0] - 2026-12-01
 

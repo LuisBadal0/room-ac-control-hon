@@ -57,32 +57,48 @@ class FakeCanvas:
 
 class PruneTests(unittest.TestCase):
     def test_registries_stay_bounded_by_the_ids_that_were_deleted(self):
-        canvas, registry = FakeCanvas(), {}
+        canvas = FakeCanvas()
+        registry = canvas.__dict__.setdefault("smooth_items", {})
         for item in range(1, 2000):
             canvas.alive = {item}
             registry[item] = ["line", [0.0, 0.0, 1.0, 1.0], {}]
-            smooth._prune(canvas, registry)
+            smooth._prune(canvas, "smooth_items")
         self.assertLessEqual(len(registry), smooth.PRUNE_LIMIT)
         self.assertIn(1999, registry)  # The item on the canvas keeps its shapes.
         self.assertNotIn(1, registry)  # An item deleted long ago does not.
 
     def test_the_shapes_of_an_item_on_the_canvas_are_kept(self):
-        canvas, registry = FakeCanvas({1, 2, 3}), {}
+        canvas = FakeCanvas({1, 2, 3})
+        registry = canvas.__dict__.setdefault("smooth_items", {})
         for item in (1, 2, 3):
             registry[item] = ["line", [], {}]
         for item in range(4, 2000):
             registry[item] = ["line", [], {}]
-            smooth._prune(canvas, registry)
+            smooth._prune(canvas, "smooth_items")
         self.assertEqual([item for item in (1, 2, 3) if item in registry], [1, 2, 3])
         self.assertLessEqual(len(registry), smooth.PRUNE_LIMIT)
 
     def test_a_canvas_full_of_items_does_not_prune_on_every_draw(self):
-        canvas, registry = FakeCanvas(range(1, 900)), {}
+        canvas = FakeCanvas(range(1, 900))
+        registry = canvas.__dict__.setdefault("smooth_items", {})
         for item in range(1, 900):
             registry[item] = ["line", [], {}]
-        smooth._prune(canvas, registry)
+        smooth._prune(canvas, "smooth_items")
         self.assertEqual(len(registry), 899)  # Nothing was deleted, so nothing is dropped.
-        self.assertGreater(canvas.__dict__["smooth_prune"], len(registry))
+        self.assertGreater(canvas.__dict__["smooth_items_prune"], len(registry))
+
+    def test_each_registry_keeps_its_own_threshold(self):
+        canvas = FakeCanvas(range(1, 900))
+        items = canvas.__dict__.setdefault("smooth_items", {})
+        for item in range(1, 900):
+            items[item] = ["line", [], {}]
+        smooth._prune(canvas, "smooth_items")
+        labels = canvas.__dict__.setdefault("smooth_texts", {})
+        for item in range(1000, 1000 + smooth.PRUNE_LIMIT):
+            labels[item] = {}
+        smooth._prune(canvas, "smooth_texts")
+        self.assertEqual(labels, {})  # Deleted labels go at the labels' own limit, not the sprites' higher one.
+        self.assertGreater(canvas.__dict__["smooth_items_prune"], len(items))
 
 
 if __name__ == "__main__":
