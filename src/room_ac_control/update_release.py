@@ -11,7 +11,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import urllib.request
 import zipfile
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
@@ -151,19 +150,49 @@ def is_newer(release, current):
     return parse_version(release["version"]) > parse_version(current)
 
 
-class HttpsOnly(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request, fp, code, message, headers, url):
-        if not url.lower().startswith("https://"):
-            raise UpdateError("The update download was redirected to an insecure address.")
-        return super().redirect_request(request, fp, code, message, headers, url)
+# urllib.request pulls ssl and the email package, which offline sessions never
+# need; the download helper builds the guarded opener on first use instead.
+_HTTPS_ONLY = None
+_opener = None
 
 
-_opener = urllib.request.build_opener(HttpsOnly)
+def https_only_class():
+    """The redirect guard class, created with urllib on first use."""
+    global _HTTPS_ONLY
+    if _HTTPS_ONLY is None:
+        import urllib.request
+
+        class HttpsOnly(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, request, fp, code, message, headers, url):
+                if not url.lower().startswith("https://"):
+                    raise UpdateError("The update download was redirected to an insecure address.")
+                return super().redirect_request(request, fp, code, message, headers, url)
+
+        _HTTPS_ONLY = HttpsOnly
+    return _HTTPS_ONLY
+
+
+def __getattr__(name):
+    """`HttpsOnly` stays importable (tests instantiate it) without loading urllib."""
+    if name == "HttpsOnly":
+        return https_only_class()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def _https_opener():
+    global _opener
+    if _opener is None:
+        import urllib.request
+
+        _opener = urllib.request.build_opener(https_only_class())
+    return _opener
 
 
 def open_url(url, timeout=30):
+    import urllib.request
+
     request = urllib.request.Request(url, headers={"User-Agent": "RoomACControl-Updater"})
-    return _opener.open(request, timeout=timeout)
+    return _https_opener().open(request, timeout=timeout)
 
 
 def fetch(url, limit, opener=open_url):

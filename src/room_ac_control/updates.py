@@ -64,7 +64,6 @@ from .update_release import (
     UNINSTALL_KEY,
     VERSION,
     ZIP_RUNTIME,
-    HttpsOnly,
     UpdateError,
     check,
     download,
@@ -92,7 +91,6 @@ __all__ = [
     "EXECUTABLE",
     "FIRST_CHECK_MS",
     "HELPER",
-    "HttpsOnly",
     "INSTALLERS",
     "INSTALLER_HELPER",
     "INSTALL_KEY",
@@ -142,6 +140,16 @@ __all__ = [
     "verify_signature",
     "writable",
 ]
+
+
+def __getattr__(name):
+    """Forward `HttpsOnly`, which needs urllib (and its ssl and email imports),
+    only to callers that actually use it, such as the tests."""
+    if name == "HttpsOnly":
+        from .update_release import HttpsOnly
+
+        return HttpsOnly
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 class Updater:

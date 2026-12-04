@@ -60,6 +60,7 @@ class TokenRotationTests(unittest.IsolatedAsyncioTestCase):
         from unittest.mock import patch
 
         from room_ac_control import controller as controller_module
+        from room_ac_control import live_updates
 
         started = asyncio.Event()
         controller = controller_module.Controller(on_change=lambda device_id: None)
@@ -85,7 +86,8 @@ class TokenRotationTests(unittest.IsolatedAsyncioTestCase):
                 self.closed = True
 
         api = controller.api = FakeAPI()
-        with patch.object(controller_module, "CloudUpdates", Listener):
+        # watch_updates reads the listener when it starts, so the patch sits on its module.
+        with patch.object(live_updates, "CloudUpdates", Listener):
             task = asyncio.create_task(controller.watch_updates())
             await asyncio.wait_for(started.wait(), timeout=5)
             task.cancel()
