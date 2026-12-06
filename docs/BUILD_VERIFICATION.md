@@ -86,26 +86,35 @@ project does not claim byte-identical reproducible Windows binaries.
 
 ## In-app update signing
 
-Each release also publishes `update.json` (version, tag, and the name, size and
-SHA-256 of the ZIP, the MSI and Setup.exe) and `update.json.sig`, an RSA-PSS
-SHA-256 signature. The release job
-signs with the `UPDATE_SIGNING_KEY` secret of the `release` environment. Before publishing, it
-verifies the signature against `packaging/update-signing-key.pub` at the latest
-published release, the key installed copies trust, and it refuses to publish
-when the secret is missing. The app embeds the
-same public key (`room_ac_control.updates.PUBLIC_KEY`, kept equal to the file by
-`tests/test_updates.py`) and verifies with `awscrt`, which it already ships, so
-no extra dependency is needed. To check a release by hand:
+Each release also publishes signed update manifests: JSON with the version, the
+tag, and the name, size and SHA-256 of the ZIP, the MSI and Setup.exe, each with
+an RSA-PSS SHA-256 signature (`.sig`). The release job signs in the `release`
+environment, refuses to publish when a key is missing, and verifies every
+signature before publishing. There are two manifests, because the first update
+key was retired in 0.13.2 after it was exposed:
+
+- `update-v2.json`, read by the app from 0.13.2. It is signed with the
+  `UPDATE_SIGNING_KEY` secret and verified against `packaging/update-signing-key.pub`
+  at the release commit and at the latest release, the key installed copies trust.
+- `update.json`, read by older apps, which trust only the retired key. It always
+  describes 0.13.2: that release signed it once with the retired key
+  (`LEGACY_UPDATE_SIGNING_KEY`), and every later release republishes the same
+  two files. It is verified against the key at v0.13.1. So an older app updates
+  to 0.13.2 first, then from there to the latest release. The retired key is no
+  longer needed and is not kept in CI.
+
+The app embeds the public key (`room_ac_control.updates.PUBLIC_KEY`, kept equal
+to the file by `tests/test_updates.py`) and verifies with `awscrt`, which it
+already ships, so no extra dependency is needed. To check a release by hand:
 
 ```bash
 openssl pkey -pubin -in packaging/update-signing-key.pub -out key.spki.pub
-openssl dgst -sha256 -verify key.spki.pub -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 -signature update.json.sig update.json
+openssl dgst -sha256 -verify key.spki.pub -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 -signature update-v2.json.sig update-v2.json
 ```
 
-To rotate the key, ship a release that still verifies with the old key but
-embeds the new public key; the release job checks it against the previous
-release's key, so it passes. Change the secret only after that release. Apps
-that skip that release must download the next one manually. The offline test
+To rotate the key again, use the same pattern: a new manifest name read by a
+bridge release that embeds the new key, while the current manifest, signed with
+the current key, keeps pointing older apps at that bridge release. The offline test
 fixtures in `tests/fixtures` are signed with a throwaway key; regenerate them with
 `tests/fixtures/make_update_fixtures.py`.
 
