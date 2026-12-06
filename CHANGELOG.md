@@ -12,7 +12,7 @@ section above it.
 
 ### Changed
 
-- Updates are now signed with a new key, because the previous one was exposed. Install this version so the app keeps updating itself: a copy that skips it cannot verify later updates and needs the next version downloaded from the releases page.
+- Updates are now signed with a new key, because the previous one was exposed. Older versions first update to this one, then on to the latest version as usual.
 
 ## [0.13.1] - 2026-12-04
 

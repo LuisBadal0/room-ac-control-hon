@@ -18,7 +18,9 @@ from pathlib import Path, PurePosixPath
 from .diagnostics import diagnostics
 
 REPOSITORY = "LuisBadal0/room-ac-control-hon"
-MANIFEST_URL = f"https://github.com/{REPOSITORY}/releases/latest/download/update.json"
+# update-v2.json is signed with the key below. update.json, signed with the key retired in
+# 0.13.2, only moves older apps to 0.13.2 (docs/BUILD_VERIFICATION.md).
+MANIFEST_URL = f"https://github.com/{REPOSITORY}/releases/latest/download/update-v2.json"
 SIGNATURE_URL = MANIFEST_URL + ".sig"
 EXECUTABLE = "RoomACControl.exe"
 ZIP_RUNTIME = "Room AC Control/runtime/RoomACControl/"
