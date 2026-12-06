@@ -53,7 +53,7 @@ Releases are batched. Every pull request that changes what users get adds a bull
 - It bumps the version. Any breaking change makes it MAJOR, any new feature MINOR, and fixes alone PATCH.
 - It renames **Unreleased** to `[x.y.z] - YYYY-MM-DD` and adds a new empty **Unreleased** above it.
 
-Merging it publishes one release with all of those changes. CI turns the section into the GitHub release notes (`tools/release_notes.py`), followed by GitHub's list of merged pull requests. The build fails if the current version has no dated section with at least one bullet.
+Merging it publishes one release with all of those changes, once the maintainer approves the `release` environment run, which signs `update.json` and publishes. CI turns the section into the GitHub release notes (`tools/release_notes.py`), followed by GitHub's list of merged pull requests. The build fails if the current version has no dated section with at least one bullet.
 
 Use the hash-verified setup/build scripts rather than unverified `pip install -e .`.
 Dependency changes must update all transitive pins and approved wheel hashes in

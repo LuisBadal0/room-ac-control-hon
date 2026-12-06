@@ -60,16 +60,18 @@ publisher or prove correspondence to the source. Inspect the executable with
 offline tests, UI checks and portable packaging for pull requests and pushes to
 `main`. The workflow uses immutable action commit IDs, hash-verified installs,
 and read-only permissions for PR builds. Only the release job, which runs after
-pushes to `main` and version tags, uses temporary write permissions for
+pushes to `main` once the maintainer approves it, uses temporary write permissions for
 attestations and release assets. Editing workflows through the
 CLI requires a credential permitted to manage them; the GitHub web editor is
 also supported. The workflow file stores no credentials; the release job reads
-the update-signing key from the `UPDATE_SIGNING_KEY` secret.
+the update-signing key from the `UPDATE_SIGNING_KEY` secret of the `release`
+environment, which only `main` can use and which waits for the maintainer's
+approval. No other job, and no pull request run, can read it.
 
-Releases are automatic: when a merge to `main` carries an app version with no
-release yet, CI builds, attests and publishes `v<version>` with the ZIP, the MSI,
+When a merge to `main` carries an app version with no release yet, CI builds
+it and waits for the maintainer to approve the release run, which attests and publishes `v<version>` with the ZIP, the MSI,
 the Setup.exe and `SHA256SUMS.txt`. Bump the version in the PR to release it; merges that keep the
-current version only build. Pushing a matching `v<version>` tag also works.
+current version only build.
 Existing published assets are retained; they are not retroactively attested or
 replaced. For a newly attested ZIP (the MSI and Setup.exe verify the same way):
 
@@ -87,7 +89,7 @@ project does not claim byte-identical reproducible Windows binaries.
 Each release also publishes `update.json` (version, tag, and the name, size and
 SHA-256 of the ZIP, the MSI and Setup.exe) and `update.json.sig`, an RSA-PSS
 SHA-256 signature. The release job
-signs with the `UPDATE_SIGNING_KEY` repository secret. Before publishing, it
+signs with the `UPDATE_SIGNING_KEY` secret of the `release` environment. Before publishing, it
 verifies the signature against `packaging/update-signing-key.pub` at the release
 commit, and it refuses to publish when the secret is missing. The app embeds the
 same public key (`room_ac_control.updates.PUBLIC_KEY`, kept equal to the file by

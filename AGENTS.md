@@ -43,7 +43,10 @@ request (`chore/release-x.y.z`, titled `Release x.y.z (vx.y.z)`) bumps the versi
 choosing MAJOR, MINOR or PATCH from everything under **Unreleased**, and renames that
 section to `[x.y.z] - YYYY-MM-DD` with a new empty **Unreleased** above it. Release
 only when the user asks. CI publishes the section as the release notes
-(`tools/release_notes.py`, checked by `tests/test_version.py`).
+(`tools/release_notes.py`, checked by `tests/test_version.py`), after the owner
+approves the `release` environment run. The update-signing key is a secret of
+that environment (required reviewer: the owner; `main` only), read only by the
+release job.
 
 Update a locked Python dependency with
 `.venv\Scripts\python.exe tools/update_lock.py <name>==<version>` (it refuses

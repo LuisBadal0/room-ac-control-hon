@@ -17,7 +17,9 @@ Report these, in this order:
    `update_install.py`, `update_release.py`, `packaging/` or `.github/workflows/`
    that could leave an installed copy unable to update, accept an unsigned update
    or ship a version that does not match across the files `tests/test_version.py`
-   checks.
+   checks. The signing key is only ever read from the `release` environment,
+   inside the release job: a workflow change that exposes it to another job,
+   prints it, or runs third-party code in that job is **Important**.
 4. **It tells the user something false.** The UI shows a state the AC did not
    report (power, mode, temperature, a timer), a command looks sent but was not,
    or a failure is shown as success. Sensors the AC reports as 0 must not read as
