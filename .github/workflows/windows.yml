@@ -201,9 +201,16 @@ jobs:
           openssl dgst -sha256 -sign "$key" -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 \
             -out release/update.json.sig release/update.json
           rm -f "$key"
-          # Check against the public key committed at this exact commit (the app embeds the same key).
+          # Check against the key installed copies trust: the one committed at the latest
+          # release (this commit's for the first release). It is the same key, except in a key
+          # rotation: that release embeds the new key but must still verify with the old one.
+          # On a 404 (no release yet) gh prints the error body, so test its exit status.
+          if ! trusted=$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name 2>/dev/null) || [ -z "$trusted" ]; then
+            trusted=$GITHUB_SHA
+          fi
+          echo "Verifying with packaging/update-signing-key.pub at $trusted."
           gh api -H "Accept: application/vnd.github.raw" \
-            "repos/$GH_REPO/contents/packaging/update-signing-key.pub?ref=$GITHUB_SHA" > "$RUNNER_TEMP/update-signing-key.pub"
+            "repos/$GH_REPO/contents/packaging/update-signing-key.pub?ref=$trusted" > "$RUNNER_TEMP/update-signing-key.pub"
           openssl pkey -pubin -in "$RUNNER_TEMP/update-signing-key.pub" -out "$RUNNER_TEMP/update-signing-spki.pub"
           openssl dgst -sha256 -verify "$RUNNER_TEMP/update-signing-spki.pub" -sigopt rsa_padding_mode:pss \
             -sigopt rsa_pss_saltlen:32 -signature release/update.json.sig release/update.json

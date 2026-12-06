@@ -90,8 +90,9 @@ Each release also publishes `update.json` (version, tag, and the name, size and
 SHA-256 of the ZIP, the MSI and Setup.exe) and `update.json.sig`, an RSA-PSS
 SHA-256 signature. The release job
 signs with the `UPDATE_SIGNING_KEY` secret of the `release` environment. Before publishing, it
-verifies the signature against `packaging/update-signing-key.pub` at the release
-commit, and it refuses to publish when the secret is missing. The app embeds the
+verifies the signature against `packaging/update-signing-key.pub` at the latest
+published release, the key installed copies trust, and it refuses to publish
+when the secret is missing. The app embeds the
 same public key (`room_ac_control.updates.PUBLIC_KEY`, kept equal to the file by
 `tests/test_updates.py`) and verifies with `awscrt`, which it already ships, so
 no extra dependency is needed. To check a release by hand:
@@ -102,7 +103,8 @@ openssl dgst -sha256 -verify key.spki.pub -sigopt rsa_padding_mode:pss -sigopt r
 ```
 
 To rotate the key, ship a release that still verifies with the old key but
-embeds the new public key. Change the secret only after that release. Apps
+embeds the new public key; the release job checks it against the previous
+release's key, so it passes. Change the secret only after that release. Apps
 that skip that release must download the next one manually. The offline test
 fixtures in `tests/fixtures` are signed with a throwaway key; regenerate them with
 `tests/fixtures/make_update_fixtures.py`.
