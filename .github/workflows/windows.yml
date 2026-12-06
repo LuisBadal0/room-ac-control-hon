@@ -170,21 +170,45 @@ jobs:
             release/*.zip
             release/*.msi
             release/*-Setup.exe
-      - name: Sign the in-app update manifest
-        # The app installs an update only when update.json verifies against the
-        # public key built into it, so a release is never published unsigned.
+      - name: Sign the in-app update manifests
+        # The app installs an update only when its manifest verifies against the public key
+        # built into it, so a release is never published unsigned. There are two manifests:
+        # - update-v2.json, read by apps from 0.13.2, signed with UPDATE_SIGNING_KEY;
+        # - update.json, read by older apps, which trust only the previous key (exposed, so
+        #   retired). It always points at 0.13.2 (BRIDGE_TAG): that release signed it once with
+        #   LEGACY_UPDATE_SIGNING_KEY and every later release republishes the same files. So an
+        #   older app updates to 0.13.2 first, then from there to the latest release.
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.decide.outputs.tag }}
+          BRIDGE_TAG: v0.13.2
+          # The last release whose app trusts the previous key.
+          LEGACY_KEY_REF: v0.13.1
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          LEGACY_UPDATE_SIGNING_KEY: ${{ secrets.LEGACY_UPDATE_SIGNING_KEY }}
         run: |
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
             echo "UPDATE_SIGNING_KEY is not set; refusing to publish an unsigned update." >&2
             exit 1
           fi
+          sign() {  # sign <secret variable> <file>: writes <file>.sig
+            local key="$RUNNER_TEMP/update-signing-key.pem"
+            (umask 077; printenv "$1" > "$key")
+            openssl dgst -sha256 -sign "$key" -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 \
+              -out "$2.sig" "$2"
+            rm -f "$key"
+          }
+          verify() {  # verify <git ref> <file>: against packaging/update-signing-key.pub at that ref
+            echo "Verifying $2 with packaging/update-signing-key.pub at $1."
+            gh api -H "Accept: application/vnd.github.raw" \
+              "repos/$GH_REPO/contents/packaging/update-signing-key.pub?ref=$1" > "$RUNNER_TEMP/update-signing-key.pub"
+            openssl pkey -pubin -in "$RUNNER_TEMP/update-signing-key.pub" -out "$RUNNER_TEMP/update-signing-spki.pub"
+            openssl dgst -sha256 -verify "$RUNNER_TEMP/update-signing-spki.pub" -sigopt rsa_padding_mode:pss \
+              -sigopt rsa_pss_saltlen:32 -signature "$2.sig" "$2"
+          }
           archive=$(ls release/Room-AC-Control-for-hOn-*-Windows-x64.zip)
-          python3 - "$archive" "${TAG#v}" "$TAG" > release/update.json <<'PY'
+          python3 - "$archive" "${TAG#v}" "$TAG" > release/update-v2.json <<'PY'
           import hashlib, json, os, sys
           path, version, tag = sys.argv[1:]
           def signed(file):
@@ -196,17 +220,26 @@ jobs:
               manifest[field] = {"name": os.path.basename(file), **signed(file)}
           print(json.dumps(manifest, indent=2))
           PY
-          key="$RUNNER_TEMP/update-signing-key.pem"
-          (umask 077; printenv UPDATE_SIGNING_KEY > "$key")
-          openssl dgst -sha256 -sign "$key" -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 \
-            -out release/update.json.sig release/update.json
-          rm -f "$key"
-          # Check against the public key committed at this exact commit (the app embeds the same key).
-          gh api -H "Accept: application/vnd.github.raw" \
-            "repos/$GH_REPO/contents/packaging/update-signing-key.pub?ref=$GITHUB_SHA" > "$RUNNER_TEMP/update-signing-key.pub"
-          openssl pkey -pubin -in "$RUNNER_TEMP/update-signing-key.pub" -out "$RUNNER_TEMP/update-signing-spki.pub"
-          openssl dgst -sha256 -verify "$RUNNER_TEMP/update-signing-spki.pub" -sigopt rsa_padding_mode:pss \
-            -sigopt rsa_pss_saltlen:32 -signature release/update.json.sig release/update.json
+          sign UPDATE_SIGNING_KEY release/update-v2.json
+          # This version's app must accept its own successor's key, and installed copies
+          # (the latest release, once it reads update-v2.json) must accept this release.
+          verify "$GITHUB_SHA" release/update-v2.json
+          if gh release view "$BRIDGE_TAG" >/dev/null 2>&1; then
+            verify "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" release/update-v2.json
+            gh release download "$BRIDGE_TAG" -p update.json -p update.json.sig -D release
+          elif [ "$TAG" = "$BRIDGE_TAG" ]; then
+            if [ -z "$LEGACY_UPDATE_SIGNING_KEY" ]; then
+              echo "LEGACY_UPDATE_SIGNING_KEY is not set; $BRIDGE_TAG must sign update.json with it." >&2
+              exit 1
+            fi
+            cp release/update-v2.json release/update.json
+            sign LEGACY_UPDATE_SIGNING_KEY release/update.json
+          else
+            echo "$BRIDGE_TAG is not released yet; release it before $TAG." >&2
+            exit 1
+          fi
+          # Older apps must still accept update.json: it moves them to the bridge release.
+          verify "$LEGACY_KEY_REF" release/update.json
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -214,6 +247,6 @@ jobs:
           TAG: ${{ needs.decide.outputs.tag }}
         run: |
           gh release create "$TAG" release/*.zip release/*.msi release/*-Setup.exe release/SHA256SUMS.txt \
-            release/update.json release/update.json.sig \
+            release/update-v2.json release/update-v2.json.sig release/update.json release/update.json.sig \
             --target "$GITHUB_SHA" --title "Room AC Control for hOn $TAG" \
             --notes-file release/RELEASE_NOTES.md --generate-notes
