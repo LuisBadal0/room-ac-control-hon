@@ -77,6 +77,12 @@ class ManifestTests(unittest.TestCase):
         committed = (Path(__file__).resolve().parents[1] / "packaging" / "update-signing-key.pub").read_bytes()
         self.assertEqual(committed.replace(b"\r\n", b"\n"), updates.PUBLIC_KEY)
 
+    def test_reads_the_manifest_signed_with_the_current_key(self):
+        # update.json is signed with the retired key and only leads older apps to 0.13.2.
+        latest = "https://github.com/LuisBadal0/room-ac-control-hon/releases/latest/download/"
+        self.assertEqual(updates.MANIFEST_URL, latest + "update-v2.json")
+        self.assertEqual(updates.SIGNATURE_URL, latest + "update-v2.json.sig")
+
     def test_valid_manifest_gives_fixed_github_urls(self):
         value = release()
         self.assertEqual(value["version"], "9.9.9")

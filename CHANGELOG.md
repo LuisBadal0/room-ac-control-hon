@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Changed
+
+- Updates are now signed with a new key, because the previous one was exposed. Older versions first update to this one, then on to the latest version as usual.
+
 ## [0.13.1] - 2026-12-04
 
 ### Changed

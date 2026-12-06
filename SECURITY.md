@@ -82,18 +82,20 @@ local network server, opens no router ports and collects no telemetry.
 The app, portable or installed, also contacts GitHub to check for updates:
 shortly after it starts and about once a day, unless **Check for updates
 automatically** is turned off in the Updates window. A check downloads only
-`update.json` and its signature from this repository's latest release. It sends
+`update-v2.json` and its signature from this repository's latest release. It sends
 no account, device or usage information beyond what any HTTPS request reveals
 (IP address and a fixed `RoomACControl-Updater` user agent). An update is
 installed only after the person clicks **Update**, and only if:
 
-- `update.json` verifies with RSA-PSS SHA-256 against the public key built into
+- `update-v2.json` verifies with RSA-PSS SHA-256 against the public key built into
   the app. The private key exists only as the `UPDATE_SIGNING_KEY` secret of the
   `release` environment (only `main`, after the maintainer approves the run)
-  and an offline backup kept by the maintainer.
+  and an offline backup kept by the maintainer. Versions before 0.13.2 read
+  `update.json`, signed with a key retired after it was exposed; it only ever
+  offers them 0.13.2.
 - its version is newer than the installed one, so a signed older release cannot
   downgrade the app;
-- every downloaded file matches the size and SHA-256 signed in `update.json`.
+- every downloaded file matches the size and SHA-256 signed in `update-v2.json`.
   A portable copy downloads the ZIP. A copy installed with the MSI downloads
   the MSI, and one installed with Setup.exe downloads the MSI and Setup.exe.
 - the new version passes its own `--self-test`, including the updater's

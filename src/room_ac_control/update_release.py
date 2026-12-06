@@ -18,7 +18,9 @@ from pathlib import Path, PurePosixPath
 from .diagnostics import diagnostics
 
 REPOSITORY = "LuisBadal0/room-ac-control-hon"
-MANIFEST_URL = f"https://github.com/{REPOSITORY}/releases/latest/download/update.json"
+# update-v2.json is signed with the key below. update.json, signed with the key retired in
+# 0.13.2, only moves older apps to 0.13.2 (docs/BUILD_VERIFICATION.md).
+MANIFEST_URL = f"https://github.com/{REPOSITORY}/releases/latest/download/update-v2.json"
 SIGNATURE_URL = MANIFEST_URL + ".sig"
 EXECUTABLE = "RoomACControl.exe"
 ZIP_RUNTIME = "Room AC Control/runtime/RoomACControl/"
@@ -40,15 +42,15 @@ FIRST_CHECK_MS = 20 * 1000
 # The matching private key is held only as the UPDATE_SIGNING_KEY secret in CI
 # (packaging/update-signing-key.pub is the same key, for the release workflow).
 PUBLIC_KEY = b"""-----BEGIN RSA PUBLIC KEY-----
-MIIBigKCAYEArk9pJ2YW7Vsg30XWNkMoX+4WdNmzf29XJtsg3LrX5uT0gU2LV0Ef
-UBMyyBUj5rmcJflTbnCyFbVfgwOsKelCfeonINm6kmeLEUoMJ6QVwWsbbpeRAwjI
-8Hm+2UStXE2QnaL2ktccvvT0vwqmEdEk3RPaG/oVX//fvrtPUZut14j7YOyvc4DX
-ZRbCFUvGp4gyZwXRCJY4ELbfLBlXSodO0t7JEYN043BdLn6Ue7o8cXJj2YXRERtO
-LoGMkRF5Ezkk/+U/XTo34CnFxfsHxTFrsQzKNFAqNyBUg4acrtplzGNhvziBzKFf
-0h+2z8PIcDJKLID7aqrk1krOCId43+fAym5yh7GhlWc4xf0fAMh4rleT2kRBhcRv
-Ndz34jlaHsgDAOWhas432b7NfSfDvrTgp5ywuBBl2+Qp1Fe+z6Hakb3Wrqrk1cpW
-LD5/uU8JkMciKvQbxz5C3AP18PUGxqQn4915oxJCqu6gOR7UHGySkf3l2ffEVHMn
-IOrVxbYpqqELAgMBAAE=
+MIIBigKCAYEAsQHP/mGi2EtOwwNt6uGr2objPQlzuOZ/9qoRlKW+Vo3+gplfKwmA
+a/AE2qpjDHgYp6yllHgKcW7GhmYv9y1Ck/P2yuvPApglJD5L8vjEqOqK/pQ861h1
++U/uDmRN7M5xYnLkv1bC1nP0Oh7IEh/a/IB/ZXllHPKB3YFvGvt7jZ/SRxDPiB2y
+cssnI8rhJegDsb+SpmZbqFkvgBgZFhFc0ab9+Bqc2JXKIWevpQUA4vLbtsgXkDaF
+XxPZ6bOQJg6AYt8Xpish9s0NbRdHbjZhCPnxvnXhjTOYM7L1/13/zU9YD+axWTwM
+tybYtK3oBW5x5zjb/wlrZ2opl7RCiUZ506AdvEz+Dc1vFHoWuu1TmyarikKWCsqz
+5D8/xVijwBq1ymhxqn8co8wEk37Ha0lAmvAfj7IUEQhbbghRERFyBoO7GTPlibyW
+AomgotVNMUzI+cl1JdAL1s+cmI7c4KBzn1BjCHN6nNR0tlw5opnA2VcF/ctPwE/w
+nqJ5gcirsq1hAgMBAAE=
 -----END RSA PUBLIC KEY-----
 """
 
