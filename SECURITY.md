@@ -88,7 +88,8 @@ no account, device or usage information beyond what any HTTPS request reveals
 installed only after the person clicks **Update**, and only if:
 
 - `update.json` verifies with RSA-PSS SHA-256 against the public key built into
-  the app. The private key exists only as the `UPDATE_SIGNING_KEY` CI secret
+  the app. The private key exists only as the `UPDATE_SIGNING_KEY` secret of the
+  `release` environment (only `main`, after the maintainer approves the run)
   and an offline backup kept by the maintainer.
 - its version is newer than the installed one, so a signed older release cannot
   downgrade the app;

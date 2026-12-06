@@ -3,7 +3,6 @@ name: Windows build
 on:
   push:
     branches: [main]
-    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -107,20 +106,16 @@ jobs:
           python tools/check_installer_update.py --kind ${{ matrix.kind }} --old $old.FullName --new $new.FullName --version $version
           exit $LASTEXITCODE
 
-  release:
-    # Publishes a release when a merge to main carries a version that has no
-    # release yet, or when a matching v* tag is pushed manually.
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+  decide:
+    # Whether this push to main carries a version that has no release yet.
+    # A separate job, so only an actual release waits for approval.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [build, installer-update]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    concurrency:
-      group: release
-      cancel-in-progress: false
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
+    timeout-minutes: 5
+    outputs:
+      publish: ${{ steps.decide.outputs.publish }}
+      tag: ${{ steps.decide.outputs.tag }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -135,21 +130,41 @@ jobs:
           archive=$(ls release/Room-AC-Control-for-hOn-*-Windows-x64.zip)
           version=${archive##*/Room-AC-Control-for-hOn-}
           version=${version%-Windows-x64.zip}
-          tag="v$version"
-          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
-            echo "Tag $GITHUB_REF_NAME does not match app version $version." >&2
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Unexpected version '$version'." >&2
             exit 1
           fi
+          tag="v$version"
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release $tag already exists; keeping its published artifacts."
             echo "publish=false" >> "$GITHUB_OUTPUT"
           else
-            echo "Publishing $tag."
+            echo "Publishing $tag after approval."
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - if: steps.decide.outputs.publish == 'true'
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+
+  release:
+    # Signs and publishes. The signing key is a secret of the "release"
+    # environment, which only runs from main after the owner approves the run.
+    if: needs.decide.outputs.publish == 'true'
+    needs: [build, installer-update, decide]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Room-AC-Control-for-hOn-Windows-x64
+          path: release
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             release/*.zip
@@ -158,11 +173,10 @@ jobs:
       - name: Sign the in-app update manifest
         # The app installs an update only when update.json verifies against the
         # public key built into it, so a release is never published unsigned.
-        if: steps.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ steps.decide.outputs.tag }}
+          TAG: ${{ needs.decide.outputs.tag }}
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: |
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
@@ -194,11 +208,10 @@ jobs:
           openssl dgst -sha256 -verify "$RUNNER_TEMP/update-signing-spki.pub" -sigopt rsa_padding_mode:pss \
             -sigopt rsa_pss_saltlen:32 -signature release/update.json.sig release/update.json
       - name: Publish release
-        if: steps.decide.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ steps.decide.outputs.tag }}
+          TAG: ${{ needs.decide.outputs.tag }}
         run: |
           gh release create "$TAG" release/*.zip release/*.msi release/*-Setup.exe release/SHA256SUMS.txt \
             release/update.json release/update.json.sig \
