@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Changed
+
+- Updates are now signed with a new key, because the previous one was exposed. Install this version so the app keeps updating itself: a copy that skips it cannot verify later updates and needs the next version downloaded from the releases page.
+
 ## [0.13.1] - 2026-12-04
 
 ### Changed
