@@ -9,6 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from room_ac_control.dashboard import App
 from room_ac_control.functions_view import SIZE, SheetWheel
+from room_ac_control.smooth import texts as canvas_texts
 from tests.ui_smoke import demo_device
 
 root = tk.Tk()
@@ -73,6 +74,31 @@ try:
         for delta in (120, -120):
             wheel(view.content, delta)
             assert view.content.yview()[0] == 0
+    # Routine cards keep their text apart, with days left and when a self-clean is due now
+    # (whose caption takes two lines in Portuguese).
+    import room_ac_control.functions_view.maintenance_tab as maintenance_tab
+
+    real_due = maintenance_tab.self_clean_due
+    for language in ("en", "pt-PT"):
+        app.set_language(language)
+        for due in (None, (0, "danger")):
+            if due:
+                maintenance_tab.self_clean_due = lambda *args, due=due: due
+            view.render()
+            root.update()
+            boxes = [(text, view.content.bbox(item)) for item, text in canvas_texts(view.content)]
+            for index, (text, box) in enumerate(boxes):
+                for other, other_box in boxes[index + 1 :]:
+                    apart = (
+                        box[2] <= other_box[0]
+                        or other_box[2] <= box[0]
+                        or box[3] <= other_box[1]
+                        or other_box[3] <= box[1]
+                    )
+                    assert apart, (language, due, text, other, box, other_box)
+            maintenance_tab.self_clean_due = real_due
+    app.set_language("en")
+    view.render()
     view.navigate(0)
     root.update()
     view.search.set("no-such-function")

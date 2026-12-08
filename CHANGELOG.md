@@ -14,6 +14,11 @@ section above it.
 
 - A Silent mode tile beside Sleep on the dashboard turns Silent mode on or off with one click. Like in hOn, turning it on turns Turbo off.
 
+### Fixed
+
+- Cleaning routine cards on the Maintenance tab no longer run their text together: the self-clean caption no longer overlaps its bar, and "Due now" has room for its two-line note.
+- The History chart is readable again: it keeps the mode's colour while the AC is off, draws the outside temperature in its own colour, averages readings to show the trend instead of sensor jitter, and shows the time and temperatures where you point.
+
 ## [0.13.2] - 2026-12-06
 
 ### Changed
