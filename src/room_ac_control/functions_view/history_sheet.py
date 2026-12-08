@@ -406,12 +406,13 @@ class HistorySheetMixin:
         c.delete("probe")
         probe = self.__dict__.get("history_probe")
         left, top, right, bottom = probe["box"] if probe else (0, 0, -1, -1)
-        inside = left - 6 <= event.x <= right + 6 and top - 6 <= event.y <= bottom + 6
+        pointer_x, pointer_y = c.canvasx(event.x), c.canvasy(event.y)
+        inside = left - 6 <= pointer_x <= right + 6 and top - 6 <= pointer_y <= bottom + 6
         c.configure(cursor="crosshair" if inside and probe["rows"] else "")
         if not inside or not probe["rows"] or self.history_tab != "temperature":
             return
         x_of, y_of, degrees = probe["x_of"], probe["y_of"], probe["degrees"]
-        row = min(probe["rows"], key=lambda row: abs(x_of(row["time"]) - event.x))
+        row = min(probe["rows"], key=lambda row: abs(x_of(row["time"]) - pointer_x))
         x = x_of(row["time"])
         before = set(c.find_all())
         c.create_line(x, top, x, bottom, fill=C.STRONG, width=1)
