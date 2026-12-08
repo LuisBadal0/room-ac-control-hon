@@ -1,3 +1,3 @@
 """Room AC Control: a community hOn controller for Windows."""
 
-__version__ = "0.13.2"
+__version__ = "0.14.0"

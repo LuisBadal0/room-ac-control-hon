@@ -10,6 +10,8 @@ section above it.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-08
+
 ### Added
 
 - A Silent mode tile beside Sleep on the dashboard turns Silent mode on or off with one click. Like in hOn, turning it on turns Turbo off.
