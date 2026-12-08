@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Cleaning routine cards on the Maintenance tab no longer run their text together: the self-clean caption no longer overlaps its bar, and "Due now" has room for its two-line note.
+
 ## [0.13.2] - 2026-12-06
 
 ### Changed
