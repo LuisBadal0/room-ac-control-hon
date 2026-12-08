@@ -20,7 +20,7 @@ PRESETS_UP_FRONT = ("cool", "coolnight", "heat", "heatnight")
 GRID_TILES = 6
 HIDDEN_IN_GRID = {"10degreeHeatingStatus"}
 # Maintenance cards: height plus the gap below.
-ROUTINE_STEP = 236
+ROUTINE_STEP = 246
 # Starting values for presets that have not been saved yet.
 PRESET_DEFAULTS = {"heat": {"tempSel": "24"}, "heatnight": {"tempSel": "24", "muteStatus": "1"}}
 
