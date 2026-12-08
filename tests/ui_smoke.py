@@ -163,6 +163,16 @@ if __name__ == "__main__":
     assert app.dirty == {"tempSel": "24.0"}
     app.staged("ecoMode", "0")
     assert app.dirty["ecoMode"] == "0"
+    # Silent mode has its own tile beside Sleep; turning it on turns Turbo off, as hOn does.
+    shown = [text for item, text in canvas_texts(app.canvas)]
+    assert shown.index("Silent") == shown.index("Sleep") + 2, shown  # Each tile: its label, then its value.
+    controls = app.selected["controls"]
+    controls["rapidMode"] = dict(controls["muteStatus"], key="rapidMode", label="Turbo / rapid mode", value="1")
+    app.toggle_silent()
+    assert app.dirty["muteStatus"] == "1" and app.dirty["rapidMode"] == "0", app.dirty
+    app.toggle_silent()
+    assert "muteStatus" not in app.dirty and "rapidMode" not in app.dirty, app.dirty
+    del controls["rapidMode"]
     app.open_functions()
     root.update_idletasks()
     assert app.dialog.winfo_exists()

@@ -94,6 +94,7 @@ PORTUGUESE = {
     "Eco mode": "Modo Eco",
     "Eco Mode": "Modo Eco",
     "Silent mode": "Modo silencioso",
+    "Silent": "Silencioso",
     "Buzzer (Echo)": "Sinal sonoro (Echo)",
     "Turbo / rapid mode": "Modo Turbo",
     "Health / purification": "Purificação",

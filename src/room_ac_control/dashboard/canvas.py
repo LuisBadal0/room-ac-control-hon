@@ -359,8 +359,11 @@ class CanvasMixin:
             ("Airflow", self.airflow_value(), "swing", self.open_airflow_sheet),
             ("Sleep", self.toggle_label("silentSleepStatus"), "moon", self.toggle_sleep),
         ]
+        # Silent mode sits beside Sleep when the AC has it.
+        if "muteStatus" in controls:
+            tiles.append(("Silent", self.toggle_label("muteStatus"), "speaker", self.toggle_silent))
         gap = 8
-        width = (WIDTH - gap * 2) / 3
+        width = (WIDTH - gap * (len(tiles) - 1)) / len(tiles)
         top, bottom = TILE_TOP, TILE_TOP + TILE_HEIGHT
         tone = self.dial_accent()
         for index, (label, value, glyph, command) in enumerate(tiles):
@@ -373,13 +376,17 @@ class CanvasMixin:
                 )
             else:
                 icon(c, glyph, x + width - 21, top + 19, C.MUTED, scale=0.5, bg=C.CARD)
+            # Narrower tiles take a smaller value when it would not fit, as in Portuguese.
+            shown = tr(c, value)
+            size = next((size for size in (-16, -14) if measure(c, shown, size, "bold") <= width - 24), -12)
             text(
                 x + 14,
                 top + 49,
-                value,
-                -16,
+                shown,
+                size,
                 C.TEXT if value not in {"Unavailable", "Unknown"} else C.MUTED,
                 weight="bold",
+                translate=False,
             )
             if value != "Unavailable":
                 self.canvas_hover.add((x, top, x + width, bottom), card, {"fill": C.CARD}, {"fill": C.HOVER})

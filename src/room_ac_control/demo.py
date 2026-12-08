@@ -15,6 +15,7 @@ def devices():
         "machMode": enum("machMode", "Mode", modes, "1"),
         "windSpeed": enum("windSpeed", "Fan speed", fans, "0"),
         "silentSleepStatus": enum("silentSleepStatus", "Sleep", toggle, "0"),
+        "muteStatus": enum("muteStatus", "Silent mode", toggle, "0"),
         "ecoMode": enum("ecoMode", "Eco Mode", toggle, "0"),
         "windDirectionVertical": enum(
             "windDirectionVertical",
