@@ -110,6 +110,15 @@ class ControlsMixin:
             patch = self.memory.mode_values(self.selected, patch)
         self.stage_patch(patch, "silentSleepStatus")
 
+    def toggle_silent(self):
+        """Silent mode on or off; turning it on also turns Turbo off, as hOn does."""
+        spec = self.selected.get("controls", {}).get("muteStatus")
+        if not spec:
+            return
+        wanted = "0" if code(self.current("muteStatus")) == "1" else "1"
+        value = next((option for option in spec.get("options", {}).values() if code(option) == wanted), wanted)
+        self.staged("muteStatus", value)
+
     def scale(self):
         return max(self.canvas.winfo_width(), 480) / WIDTH
 

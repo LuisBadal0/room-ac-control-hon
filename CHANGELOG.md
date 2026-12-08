@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Added
+
+- A Silent mode tile beside Sleep on the dashboard turns Silent mode on or off with one click. Like in hOn, turning it on turns Turbo off.
+
 ### Fixed
 
 - Cleaning routine cards on the Maintenance tab no longer run their text together: the self-clean caption no longer overlaps its bar, and "Due now" has room for its two-line note.
