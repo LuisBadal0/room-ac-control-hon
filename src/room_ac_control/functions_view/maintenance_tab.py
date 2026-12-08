@@ -85,12 +85,13 @@ class MaintenanceTabMixin:
             due = self_clean_due(item_routine(item), known, None if loading and not known else enrolled)
             if due:
                 self.draw_self_clean_due(c, bx + 86, by + 26, width - 102, *due)
-            self.text(c, bx + 16, by + 92, item["label"], -15, weight="black", width=width - 32)
+            # The name and its detail flow down, so a name or detail on two lines never overlaps.
+            title = self.text(c, bx + 16, by + 86, item["label"], -15, C.TEXT, "nw", "black", width=width - 32)
             if item["kind"] == "setting":
                 detail = item.get("description") or tr(c, option_label(item["spec"], self.app.current(item["key"])))
             else:
                 detail = "Cleaning / service routine"
-            self.text(c, bx + 16, by + 108, detail, -12, C.MUTED, "nw", width=width - 32)
+            self.text(c, bx + 16, self.bottom(c, title, by + 106) + 4, detail, -12, C.MUTED, "nw", width=width - 32)
             # How long since the routine last ran: hOn's history, runs started or seen here, or a
             # date the person set. Selecting the line sets the date.
             when = known
@@ -98,11 +99,12 @@ class MaintenanceTabMixin:
                 elapsed = tr(c, "Checking the last run…")
             else:
                 elapsed = last_run_label(c, when)
-            icon(c, "clock", bx + 24, by + 154, color if when else C.MUTED, scale=0.5, bg=C.CARD)
+            row = by + ROUTINE_STEP - 90
+            icon(c, "clock", bx + 24, row, color if when else C.MUTED, scale=0.5, bg=C.CARD)
             self.text(
                 c,
                 bx + 36,
-                by + 154,
+                row,
                 elapsed,
                 -11,
                 C.TEXT if when else C.MUTED,
@@ -110,12 +112,12 @@ class MaintenanceTabMixin:
                 width=width - 66,
                 translate=False,
             )
-            icon(c, "next", bx + width - 22, by + 154, C.MUTED, scale=0.45, bg=C.CARD)
+            icon(c, "next", bx + width - 22, row, C.MUTED, scale=0.45, bg=C.CARD)
             self.hit(
-                (bx, by + 140, bx + width, by + 168), lambda item=item, color=color: self.edit_last_run(item, color)
+                (bx, row - 13, bx + width, row + 13), lambda item=item, color=color: self.edit_last_run(item, color)
             )
             state = self.started.get(item["label"])
-            top = by + 170
+            top = by + ROUTINE_STEP - 66
             if state:
                 fill = blend(C.OK, C.CARD, 0.14)
                 rounded(c, bx + 16, top, bx + width - 16, top + 40, 12, fill=fill, outline="")
@@ -142,11 +144,20 @@ class MaintenanceTabMixin:
         else:
             label = tr(c, "{count} days left").format(count=translator(c).number(left))
         self.text(c, x, y + 8, label, -13, color, weight="black", width=width, translate=False)
-        caption = "until the next self-clean" if left else "A self-clean is recommended"
-        self.text(c, x, y + 26, caption, -11, C.MUTED, width=width)
-        rounded(c, x, y + 38, x + width, y + 44, 3, fill=C.SURFACE, outline="")
         if left:
-            rounded(c, x, y + 38, x + max(6, width * left / SELF_CLEAN_DAYS), y + 44, 3, fill=color, outline="")
+            # The bar empties as the day nears; the caption goes below it, never across it.
+            rounded(c, x, y + 20, x + width, y + 26, 3, fill=C.SURFACE, outline="")
+            rounded(c, x, y + 20, x + max(6, width * left / SELF_CLEAN_DAYS), y + 26, 3, fill=color, outline="")
+            self.text(c, x, y + 31, "until the next self-clean", -11, C.MUTED, "nw", width=width)
+        else:
+            # Due now: an empty bar says nothing, and the longer caption may take two lines.
+            self.text(c, x, y + 20, "A self-clean is recommended", -11, C.MUTED, "nw", width=width)
+
+    @staticmethod
+    def bottom(c, item, fallback):
+        """The lower edge of a drawn item, or `fallback` when the canvas cannot tell."""
+        box = c.bbox(item) if item is not None else None
+        return box[3] if box else fallback
 
     def edit_last_run(self, item, color):
         """Set when a routine last ran, for runs this app could not see (hOn does not keep them)."""
