@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from room_ac_control.functions_view.history_sheet import scale, segments, ticks
+from room_ac_control.functions_view.history_sheet import averaged, outside_color, scale, segments, ticks
 from room_ac_control.program_memory import ProgramMemory
 from room_ac_control.room_history import EVERY, KEEP, RoomHistory, reading, summary, valid
 from room_ac_control.secure_state import SecureState
@@ -92,6 +92,32 @@ class ChartTests(unittest.TestCase):
             {"time": 13 * EVERY, "room": 24.0},
         ]
         self.assertEqual(segments(rows, "room"), [[(0, 22.0), (EVERY, 22.5)], [(12 * EVERY, 23.5), (13 * EVERY, 24.0)]])
+
+    def test_a_reading_on_its_own_is_kept_when_asked(self):
+        rows = [{"time": 0, "room": 22.0}, {"time": 10 * EVERY, "room": 23.0}]
+        self.assertEqual(segments(rows, "room"), [])
+        self.assertEqual(segments(rows, "room", single=True), [[(0, 22.0)], [(10 * EVERY, 23.0)]])
+
+    def test_readings_are_averaged_in_blocks_to_hide_sensor_jitter(self):
+        rows = [
+            {"time": 0, "room": 25.0, "outside": 12.0, "on": 0},
+            {"time": EVERY, "room": 27.0, "outside": None, "on": 1},
+            {"time": 2 * EVERY, "room": 26.0, "outside": 14.0, "on": 0},
+            {"time": 3 * EVERY, "room": 24.0, "outside": None, "on": 0},
+        ]
+        self.assertEqual(
+            averaged(rows, 3 * EVERY),
+            [
+                {"time": EVERY, "on": True, "room": 26.0, "outside": 13.0},
+                {"time": 3 * EVERY, "on": False, "room": 24.0, "outside": None},
+            ],
+        )
+
+    def test_outside_line_never_takes_the_room_lines_colour(self):
+        from room_ac_control.theme import accent
+
+        for mode in ("cool", "heat", "dry", "fan", "auto", "off"):
+            self.assertNotEqual(outside_color(accent(mode)), accent(mode))
 
     def test_scale_spans_at_least_four_degrees_around_room_and_outside(self):
         self.assertEqual(scale([{"room": 23.2, "outside": None}, {"room": 23.8, "outside": None}]), (21, 26))

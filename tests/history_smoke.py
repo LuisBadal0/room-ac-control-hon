@@ -6,6 +6,7 @@ import sys
 import time
 import tkinter as tk
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from room_ac_control.dashboard import App
@@ -53,6 +54,17 @@ for expected in (
 ):
     assert expected in shown, (expected, shown)
 assert ":00" in shown, shown  # Times under a day's chart.
+# Pointing at the chart shows the time and values there; leaving the chart clears them.
+canvas = app.sheets.sheet["canvas"]
+left, top, right, bottom = app.sheets.history_probe["box"]
+app.sheets.probe_history(SimpleNamespace(widget=canvas, x=(left + right) / 2, y=(top + bottom) / 2))
+probe = [text for item, text in canvas_texts(canvas) if "probe" in canvas.gettags(item)]
+assert any(text.startswith("Room ") and text.endswith("°") for text in probe), probe
+assert any(":" in text for text in probe), probe
+app.sheets.probe_history(SimpleNamespace(widget=canvas, x=5, y=5))
+assert not canvas.find_withtag("probe")
+# While the AC is off the chart keeps the mode's colour, not the grey of the off dial.
+assert app.sheets.history_probe["tone"] == app.settings_accent()
 press("7 days")
 assert app.sheets.history_hours == 168
 assert "Mon" in texts() or "Tue" in texts() or "Sun" in texts(), texts()
