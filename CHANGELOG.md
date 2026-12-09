@@ -12,7 +12,9 @@ section above it.
 
 ### Fixed
 
+- Updating the portable app can no longer leave it unable to start. When Windows still held a file of the copy kept from an earlier update, the update moved the app inside that copy, and if the new version then could not be put in place, the app folder was gone. The update now sets the app aside under a new name instead.
 - The energy use on the History sheet is read from hOn again once it is more than half an hour old, instead of staying at the first values for as long as the app is open.
+- When an update finishes downloading while a command, timer or schedule is still being sent to hOn, Room AC Control now waits for hOn's answer before it restarts, instead of cutting the request off and leaving its outcome unknown. The window's controls stay locked until it restarts.
 
 ## [0.14.0] - 2026-12-08
 
