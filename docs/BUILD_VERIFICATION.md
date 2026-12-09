@@ -69,6 +69,8 @@ environment, which only `main` can use and which waits for the maintainer's
 approval. That job only signs: it can only read the repository, calls no GitHub
 API and deletes the key file however its step ends. The release job, which
 publishes, never sees the key. No other job, and no pull request run, can read it.
+Re-running only a failed release job publishes the build and manifest that were
+already approved and signed in that run, without asking again.
 
 When a merge to `main` carries an app version with no release yet, CI builds
 it and waits for the maintainer to approve the release run, which attests and publishes `v<version>` with the ZIP, the MSI,

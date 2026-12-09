@@ -205,6 +205,8 @@ jobs:
             release/update-v2.json
             release/update-v2.json.sig
           if-no-files-found: error
+          # Only the release job needs it, and only if it passes its checks.
+          retention-days: 1
 
   release:
     # Checks the signed manifest and publishes. It can write releases and attestations, and

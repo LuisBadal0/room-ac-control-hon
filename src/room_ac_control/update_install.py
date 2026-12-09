@@ -227,8 +227,10 @@ def launch_helper(location, version, folder=None, pid=None, popen=subprocess.Pop
 # The updates folder is the user's to write to, so the helper checks it again just before
 # running it: with certutil, then PowerShell when certutil is blocked or disagrees (it
 # prints errors where the hash would be). A mismatch is "changed"; no hash at all is
-# "unchecked". Either way nothing runs. This narrows, but cannot close, the moment in
-# which another program of the same user could swap the file.
+# "unchecked" (a PC that blocks both tools), and the app points to the releases page.
+# Either way nothing runs. This catches a file replaced or damaged after the download; it
+# is no defence against a program already running as the same user, which could just
+# as well change this helper.
 # UPDATE_FAKE_EXIT stands in for the installer in tests, so no test installs anything.
 INSTALLER_HELPER = r"""@echo off
 setlocal DisableDelayedExpansion
@@ -355,7 +357,7 @@ def finish(location, current, folder=None):
         elif outcome.get("reason") == "unchecked":
             message = (
                 "The update was not installed because its installer could not be checked. "
-                f"Room AC Control is still on version {current}."
+                f"Room AC Control is still on version {current}. Download the update from the releases page instead."
             )
         elif outcome.get("reason") == "installer-busy":
             message = (

@@ -121,9 +121,11 @@ after the app has exited. Paths reach them only through environment variables.
   the installer, the helper checks its SHA-256 against the signed manifest
   again (with `certutil`, or PowerShell's `Get-FileHash` if that is blocked),
   because that folder is the user's to write to, and runs nothing if the file
-  changed or cannot be checked. This narrows, but cannot close, the moment in
-  which another program running as the same user could swap the file. The
-  installer's log,
+  changed or cannot be checked. On a PC that blocks both tools, the app asks
+  for the update to be downloaded from the releases page instead. This catches
+  a file replaced or damaged after the download; it is no defence against a
+  program already running as the same user, which could change the helper
+  itself. The installer's log,
   `install.log`, stays in that folder after a failure and is removed after the
   next successful update. It lists local paths, so review it before sharing.
 
