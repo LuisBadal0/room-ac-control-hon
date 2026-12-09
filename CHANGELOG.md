@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- An installed copy checks the downloaded installer once more just before it runs, and installs nothing if the file changed after the download.
+
 ## [0.14.0] - 2026-12-08
 
 ### Added

@@ -722,7 +722,8 @@ class InstalledCopyTests(unittest.TestCase):
         with patch.object(updates, "launch_installer_helper") as helper, patch.object(updates, "launch_helper") as swap:
             self.assertTrue(updater.apply())
             self.assertFalse(updater.apply())
-        helper.assert_called_once_with(self.location, "msi", downloaded[0], "9.9.9")
+        sha256 = installed_release()["installers"]["msi"]["sha256"]
+        helper.assert_called_once_with(self.location, "msi", downloaded[0], "9.9.9", sha256)
         swap.assert_not_called()
 
     def test_setup_install_checks_the_msi_then_runs_setup(self):
@@ -737,7 +738,8 @@ class InstalledCopyTests(unittest.TestCase):
         self.assertEqual(updater.installer, setup)
         with patch.object(updates, "launch_installer_helper") as helper:
             updater.apply()
-        helper.assert_called_once_with(self.location, "setup", setup, "9.9.9")
+        sha256 = installed_release()["installers"]["setup"]["sha256"]
+        helper.assert_called_once_with(self.location, "setup", setup, "9.9.9", sha256)
 
     def test_a_failed_check_removes_the_downloads_and_installs_nothing(self):
         updater = updates.Updater(
@@ -794,17 +796,19 @@ class InstalledCopyTests(unittest.TestCase):
         popen = unittest.mock.MagicMock()
         installer = self.updates / "Room-AC-Control-for-hOn-9.9.9-Windows-x64.msi"
         updates.launch_installer_helper(
-            self.location, "msi", installer, "9.9.9", folder=self.updates, pid=4242, popen=popen
+            self.location, "msi", installer, "9.9.9", "ab" * 32, folder=self.updates, pid=4242, popen=popen
         )
         environment = popen.call_args.kwargs["env"]
         self.assertEqual(environment["UPDATE_KIND"], "msi")
         self.assertEqual(environment["UPDATE_INSTALLER"], str(installer))
+        self.assertEqual(environment["UPDATE_SHA256"], "ab" * 32)
         self.assertEqual(environment["UPDATE_FOLDER"], str(self.app_folder))
         self.assertFalse(environment["UPDATE_FOLDER"].endswith("\\"))
         self.assertEqual(environment["UPDATE_APP"], str(self.location / "RoomACControl.exe"))
         script = (self.updates / "install-update.cmd").read_bytes()
         self.assertIn(b'msiexec.exe /i "%UPDATE_INSTALLER%" /qn /norestart INSTALLFOLDER="%UPDATE_FOLDER%"', script)
         self.assertIn(b'"%UPDATE_INSTALLER%" /quiet /norestart', script)
+        self.assertIn(b'%SystemRoot%\\System32\\certutil.exe -hashfile "%UPDATE_INSTALLER%" SHA256', script)
         self.assertIn(b"\r\n", script)
 
     @unittest.skipUnless(sys.platform == "win32", "The installer helper is a Windows batch file")
@@ -828,6 +832,7 @@ class InstalledCopyTests(unittest.TestCase):
                     "msi",
                     installer,
                     "9.9.9",
+                    hashlib.sha256(b"installer").hexdigest().upper(),  # certutil prints lower case.
                     folder=self.updates,
                     pid=app.pid,
                     popen=subprocess.Popen,
@@ -843,6 +848,41 @@ class InstalledCopyTests(unittest.TestCase):
                 self.assertFalse(installer.exists())  # Downloads are tidied either way.
                 # A failed installer's log is kept for troubleshooting.
                 self.assertEqual((self.updates / "install.log").exists(), code not in {"0", "3010"})
+
+    @unittest.skipUnless(sys.platform == "win32", "The installer helper is a Windows batch file")
+    def test_installer_helper_runs_nothing_that_changed_after_the_download(self):
+        """The updates folder is the user's: a file swapped while the app closes is not run."""
+        installer = self.updates / "Room-AC-Control-for-hOn-9.9.9-Windows-x64 (1).msi"
+        signed = hashlib.sha256(b"signed installer").hexdigest()
+        cases = (
+            ("changed", b"other installer", signed),
+            ("missing", None, signed),
+            ("no hash", b"signed installer", ""),
+        )
+        for name, data, sha256 in cases:
+            with self.subTest(name):
+                self.updates.mkdir(exist_ok=True)
+                installer.unlink(missing_ok=True)
+                if data is not None:
+                    installer.write_bytes(data)
+                helper = updates.launch_installer_helper(
+                    self.location,
+                    "msi",
+                    installer,
+                    "9.9.9",
+                    sha256,
+                    folder=self.updates,
+                    pid=99999999,  # No such process: the app has already closed.
+                    popen=subprocess.Popen,
+                    # Would report a successful install if the helper got as far as the installer.
+                    extra={"UPDATE_LAUNCH": "0", "UPDATE_FAKE_EXIT": "0"},
+                )
+                self.assertEqual(helper.wait(timeout=60), 1)
+                result = json.loads((self.updates / "result.json").read_text(encoding="utf-8"))
+                self.assertEqual(result["reason"], "changed")
+                message = updates.finish(self.location, "9.9.9", self.updates)
+                self.assertIn("changed after it was downloaded", message)
+                self.assertIn("continua na versão 9.9.9", Translator("pt-PT").translate(message))
 
 
 class PreferenceAndLanguageTests(unittest.TestCase):

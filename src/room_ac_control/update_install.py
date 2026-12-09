@@ -223,6 +223,9 @@ def launch_helper(location, version, folder=None, pid=None, popen=subprocess.Pop
 # Runs the signed installer once the app has exited. Windows Installer rolls back
 # a failed install, so the previous version stays. Exit codes: 0 done, 3010/1641
 # done but Windows wants a restart, 1618 another installation was running.
+# The installer's SHA-256 was checked against the signed manifest when it was downloaded;
+# the helper checks it again just before running it, because the updates folder is the
+# user's to write to, and refuses to run it when the hash cannot be read or differs.
 # UPDATE_FAKE_EXIT stands in for the installer in tests, so no test installs anything.
 INSTALLER_HELPER = r"""@echo off
 setlocal DisableDelayedExpansion
@@ -235,6 +238,13 @@ if not errorlevel 1 (
     ping -n 2 127.0.0.1 >nul
     goto wait
 )
+if not defined UPDATE_SHA256 goto changed
+set "UPDATE_FOUND="
+for /f "skip=1 delims=" %%h in ('%SystemRoot%\System32\certutil.exe -hashfile "%UPDATE_INSTALLER%" SHA256 2^>nul') do if not defined UPDATE_FOUND set "UPDATE_FOUND=%%h"
+if not defined UPDATE_FOUND goto changed
+rem Older versions of certutil put a space between bytes.
+set "UPDATE_FOUND=%UPDATE_FOUND: =%"
+if /i not "%UPDATE_FOUND%"=="%UPDATE_SHA256%" goto changed
 if defined UPDATE_FAKE_EXIT (
     set UPDATE_CODE=%UPDATE_FAKE_EXIT%
     goto installed
@@ -259,6 +269,10 @@ exit /b 1
 > "%UPDATE_RESULT%" echo {"ok": true, "version": "%UPDATE_VERSION%"}
 if not "%UPDATE_LAUNCH%"=="0" start "" "%UPDATE_APP%"
 exit /b 0
+:changed
+> "%UPDATE_RESULT%" echo {"ok": false, "version": "%UPDATE_VERSION%", "reason": "changed"}
+if not "%UPDATE_LAUNCH%"=="0" start "" "%UPDATE_APP%"
+exit /b 1
 :gave_up
 > "%UPDATE_RESULT%" echo {"ok": false, "version": "%UPDATE_VERSION%", "reason": "timeout"}
 exit /b 1
@@ -266,11 +280,13 @@ exit /b 1
 
 
 def launch_installer_helper(
-    location, kind, installer, version, folder=None, pid=None, popen=subprocess.Popen, extra=None
+    location, kind, installer, version, sha256, folder=None, pid=None, popen=subprocess.Popen, extra=None
 ):
     """Start the installer helper; it waits for this process to exit before installing.
 
-    `extra` adds environment settings for tests (UPDATE_LAUNCH=0, UPDATE_FAKE_EXIT)."""
+    `sha256` is the installer's hash from the signed manifest; the helper checks it again
+    before running the installer. `extra` adds environment settings for tests
+    (UPDATE_LAUNCH=0, UPDATE_FAKE_EXIT)."""
     folder = folder or updates_folder()
     folder.mkdir(parents=True, exist_ok=True)
     script = folder / "install-update.cmd"
@@ -281,6 +297,7 @@ def launch_installer_helper(
         "UPDATE_PID": str(pid or os.getpid()),
         "UPDATE_KIND": kind,
         "UPDATE_INSTALLER": str(installer),
+        "UPDATE_SHA256": sha256,
         # No trailing backslash: it would escape the closing quote on msiexec's command line.
         "UPDATE_FOLDER": str(location.parent.parent).rstrip("\\"),
         "UPDATE_APP": str(location / EXECUTABLE),
@@ -318,6 +335,11 @@ def finish(location, current, folder=None):
             message = (
                 "The update could not be installed because the app folder was in use. Close every "
                 "Room AC Control window, including the one in the notification area, then try again."
+            )
+        elif outcome.get("reason") == "changed":
+            message = (
+                "The update was not installed because its installer changed after it was downloaded. "
+                f"Room AC Control is still on version {current}."
             )
         elif outcome.get("reason") == "installer-busy":
             message = (
