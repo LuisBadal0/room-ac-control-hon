@@ -6,8 +6,8 @@ For each package, the SHA-256 of every wheel PyPI publishes for that version is
 written into each lock that already pins the package, and the pin in
 requirements.txt is updated when the package is listed there. New transitive
 dependencies are not resolved: add them by hand, then run the tests and a fresh
-`tools/Setup.ps1`. Releases newer than 14 days are refused unless --allow-new is
-given, so a compromised or broken release has time to be pulled first.
+`tools/Setup.ps1`. Releases with a wheel newer than 14 days are refused unless
+--allow-new is given, so a compromised or broken release has time to be pulled first.
 """
 
 import argparse
@@ -33,11 +33,14 @@ def normalize(name):
 
 
 def wheel_hashes(release):
-    """SHA-256 values for every non-yanked wheel in a PyPI release JSON."""
+    """SHA-256 values for every non-yanked wheel in a PyPI release JSON, and when the newest
+    of them was uploaded."""
     files = [f for f in release["urls"] if f["packagetype"] == "bdist_wheel" and not f.get("yanked")]
     if not files:
         raise ValueError(f"{release['info']['name']} {release['info']['version']} has no wheels on PyPI.")
-    uploaded = min(datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00")) for f in files)
+    # Every wheel's hash goes into the lock, and PyPI accepts new wheels for an old version,
+    # so the newest wheel decides how long the release has been out.
+    uploaded = max(datetime.fromisoformat(f["upload_time_iso_8601"].replace("Z", "+00:00")) for f in files)
     return sorted({f["digests"]["sha256"] for f in files}), uploaded
 
 
@@ -90,7 +93,7 @@ def main(argv=None, fetcher=fetch, now=None):
             parser.error(f"Expected name==version, got {pin!r}.")
         hashes, uploaded = wheel_hashes(fetcher(name, version))
         if now - uploaded < MINIMUM_AGE and not args.allow_new:
-            print(f"{name} {version} was released {uploaded:%Y-%m-%d}; wait 14 days or pass --allow-new.")
+            print(f"{name} {version} has a wheel uploaded {uploaded:%Y-%m-%d}; wait 14 days or pass --allow-new.")
             return 1
         changed, pinned = [], False
         for lock in LOCKS:
