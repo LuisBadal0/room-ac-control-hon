@@ -6,6 +6,7 @@ when known, and shades the times the AC was on. Energy use comes from hOn's stat
 service (`energy`), as in hOn's Energy consumption panel.
 """
 
+import time
 from datetime import datetime, timedelta
 
 from ..i18n import tr, translator
@@ -208,20 +209,32 @@ class HistorySheetMixin:
     # Energy
 
     def load_energy(self, device):
-        """Ask the worker for hOn's energy statistics; the preview has its own fictional values."""
+        """Ask the worker for hOn's energy statistics, and again once they are older than the
+        controller keeps them; the preview has its own fictional values."""
+        from ..controller import Controller
+
         states = self.__dict__.setdefault("energy_states", {})
         state = states.get(device["id"])
-        if state and state["status"] in {"loading", "ready"}:
+        if state and (state["status"] == "loading" or state.get("asking")):
+            return
+        if state and state["status"] == "ready" and (self.app.demo or time.monotonic() < state["until"]):
             return
         if self.app.demo:
             from ..demo import energy
 
             states[device["id"]] = {"status": "ready", "values": energy(device)}
             return
-        states[device["id"]] = {"status": "loading"}
+        if state and state["status"] == "ready":
+            state["asking"] = True  # The values shown stay until hOn answers.
+        else:
+            states[device["id"]] = {"status": "loading"}
 
         def finished(status, values=None):
-            states[device["id"]] = {"status": status, "values": values}
+            states[device["id"]] = {
+                "status": status,
+                "values": values,
+                "until": time.monotonic() + Controller.ENERGY_EVERY,
+            }
             if self.sheet and self.history_tab == "energy":
                 self.sheet["draw"]()
 

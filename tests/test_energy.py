@@ -3,12 +3,15 @@
 import asyncio
 import unittest
 from datetime import date, datetime
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
 from room_ac_control import energy
 from room_ac_control.controller import ControlError, Controller
 from room_ac_control.demo import devices
 from room_ac_control.demo import energy as preview_energy
+from room_ac_control.functions_view import history_sheet
+from room_ac_control.functions_view.history_sheet import HistorySheetMixin
 
 # The shape hOn answers with for an AC that does not measure its consumption.
 EMPTY = {
@@ -135,6 +138,52 @@ class ControllerTests(unittest.TestCase):
     def test_energy_needs_a_signed_in_account(self):
         with self.assertRaises(ControlError):
             asyncio.run(Controller().energy("fixture-ac"))
+
+
+class FakeWorker:
+    """Keeps each energy request; nothing reaches hOn."""
+
+    def __init__(self):
+        self.controller = self
+        self.requests = []
+
+    async def energy(self, device_id):
+        return {}
+
+    def submit(self, coroutine, callback, operation, on_error=None):
+        coroutine.close()
+        self.requests.append((callback, on_error))
+
+
+class Sheets(HistorySheetMixin):
+    def __init__(self):
+        self.app = SimpleNamespace(demo=False, worker=FakeWorker())
+        self.sheet, self.history_tab = None, "energy"
+
+
+class SheetTests(unittest.TestCase):
+    def test_the_history_sheet_asks_again_once_its_values_are_old(self):
+        sheets, device = Sheets(), {"id": "fixture-ac"}
+        requests = sheets.app.worker.requests
+        with patch.object(history_sheet.time, "monotonic", return_value=1000.0):
+            sheets.load_energy(device)
+            requests[0][0]({"measured": True, "week": 1})
+            sheets.load_energy(device)  # Reopened soon after: the values are still fresh.
+        self.assertEqual(len(requests), 1)
+        later = 1000.0 + Controller.ENERGY_EVERY + 1
+        with patch.object(history_sheet.time, "monotonic", return_value=later):
+            sheets.load_energy(device)
+            sheets.load_energy(device)  # Once asked, it waits for that answer.
+            self.assertEqual(len(requests), 2)
+            # Meanwhile the sheet keeps showing the values it has.
+            self.assertEqual(sheets.energy_states["fixture-ac"]["values"], {"measured": True, "week": 1})
+            requests[1][0]({"measured": True, "week": 2})
+        self.assertEqual(sheets.energy_states["fixture-ac"]["values"], {"measured": True, "week": 2})
+        with patch.object(history_sheet.time, "monotonic", return_value=later + Controller.ENERGY_EVERY + 1):
+            sheets.load_energy(device)
+            requests[2][1]("Could not reach the cloud service.")
+        # Old values are not shown as current when hOn cannot be asked.
+        self.assertEqual(sheets.energy_states["fixture-ac"]["status"], "failed")
 
 
 if __name__ == "__main__":
