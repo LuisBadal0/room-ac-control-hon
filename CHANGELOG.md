@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- An update that Room AC Control has already found stays offered until you install it. Before, the next daily check hid the update, its Update button and the dot on Settings while it ran, and until the following day if it could not reach GitHub.
+
 ## [0.14.0] - 2026-12-08
 
 ### Added

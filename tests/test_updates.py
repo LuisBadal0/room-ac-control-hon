@@ -456,6 +456,26 @@ class UpdaterTests(unittest.TestCase):
             self.assertEqual(self.wait(updater, {"idle", "failed"}), "failed")
         self.assertIn("internet", updater.error)
 
+    def test_automatic_checks_leave_an_update_already_found_alone(self):
+        updater = updates.Updater("0.1.23", Path("runtime/RoomACControl"))
+        with patch.object(updates, "check", return_value=release()):
+            updater.check()
+            self.assertEqual(self.wait(updater, {"available"}), "available")
+        found = updater.release
+        # The next day's check would hide the update while it runs, and after a network blip.
+        with patch.object(updates, "check", side_effect=OSError("offline")) as checked:
+            self.assertFalse(updater.check(quiet=True))
+            updater.state, updater.error = "failed", "The update could not be saved on this computer."
+            self.assertFalse(updater.check(quiet=True))  # A failed install keeps its Update button.
+        checked.assert_not_called()
+        self.assertEqual((updater.state, updater.release), ("failed", found))
+        self.assertEqual(updater.error, "The update could not be saved on this computer.")
+        # Without an update on offer, automatic checks run as before.
+        updater.state, updater.release, updater.error = "current", None, None
+        with patch.object(updates, "check", return_value=release()):
+            self.assertTrue(updater.check(quiet=True))
+            self.assertEqual(self.wait(updater, {"available"}), "available")
+
     def test_a_check_that_finds_nothing_forgets_the_earlier_release(self):
         updater = updates.Updater("0.1.23", Path("runtime/RoomACControl"))
         with patch.object(updates, "check", return_value=release()):

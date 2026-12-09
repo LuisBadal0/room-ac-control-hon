@@ -208,6 +208,10 @@ class Updater:
     def check(self, quiet=False):
         if not self.supported or self.busy or self.state == "ready":
             return False
+        if quiet and self.release is not None and self.state in {"available", "failed"}:
+            # An update is already offered. A background check would hide it while it runs,
+            # and after a failed one; the new version looks for anything newer once installed.
+            return False
         self.state, self.error, self.quiet = "checking", None, quiet
         self.notify()
         self.run(lambda: ("checked", check(self.current)))
