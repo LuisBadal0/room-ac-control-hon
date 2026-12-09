@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- When an update finishes downloading while a command, timer or schedule is still being sent to hOn, Room AC Control now waits for hOn's answer before it restarts, instead of cutting the request off and leaving its outcome unknown. The window's controls stay locked until it restarts.
+
 ## [0.14.0] - 2026-12-08
 
 ### Added

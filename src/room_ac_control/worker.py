@@ -33,6 +33,15 @@ class Worker:
         # Started by the first cloud operation, so an offline preview never runs it.
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.starting = threading.Lock()
+        # Operations submitted and not finished yet, so closing can wait for a command.
+        self.running = 0
+        self.counting = threading.Lock()
+
+    @property
+    def idle(self):
+        """True when no cloud operation is running or waiting to run."""
+        with self.counting:
+            return self.running == 0
 
     def start(self):
         with self.starting:
@@ -45,6 +54,13 @@ class Worker:
 
     def submit(self, coroutine, callback, operation, on_error=None):
         async def perform():
+            try:
+                await run()
+            finally:
+                with self.counting:
+                    self.running -= 1
+
+        async def run():
             # Operations run one at a time; one waiting behind a slow request gets a deadline too.
             try:
                 await asyncio.wait_for(self.controller.lock.acquire(), timeout=QUEUE_TIMEOUT)
@@ -83,6 +99,8 @@ class Worker:
             coroutine.close()  # The app is closing; nothing runs any more.
             return
         self.start()
+        with self.counting:
+            self.running += 1
         asyncio.run_coroutine_threadsafe(perform(), self.loop)
 
     def close(self):

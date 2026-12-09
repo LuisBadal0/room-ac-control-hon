@@ -262,6 +262,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
             self.theme_checks = 0
             if self.theme_preference == "system":
                 self.apply_theme()
+        if self.updater.state == "ready":
+            self.finish_update()  # Last: it may close the app.
 
     def update_apply_label(self):
         """Discard and Apply (with a count) while edits wait; otherwise "In sync with the AC"."""
