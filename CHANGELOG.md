@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Updating the portable app can no longer leave it unable to start. When Windows still held a file of the copy kept from an earlier update, the update moved the app inside that copy, and if the new version then could not be put in place, the app folder was gone. The update now sets the app aside under a new name instead.
+
 ## [0.14.0] - 2026-12-08
 
 ### Added

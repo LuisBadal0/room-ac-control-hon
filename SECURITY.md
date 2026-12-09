@@ -108,8 +108,10 @@ Two small helpers in `%LOCALAPPDATA%\RoomACControl\updates` finish the update
 after the app has exited. Paths reach them only through environment variables.
 
 - `apply-update.cmd`, for a portable copy, renames `runtime\RoomACControl` to
-  `RoomACControl.old` and the new copy into place, then starts it. If either
-  rename fails, it restores the previous folder.
+  `RoomACControl.old` and the new copy into place, then starts it. If an old
+  copy from an earlier update cannot be removed, the current one goes to
+  `RoomACControl.old-<number>` instead. If either rename fails, it restores the
+  previous folder. The next start removes the copies set aside.
 - `install-update.cmd`, for an installed copy, runs the verified installer
   silently: `msiexec /i` for an MSI install, or Setup.exe with `/quiet`. Both
   are per-user and need no administrator rights. Windows Installer rolls back

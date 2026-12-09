@@ -5,6 +5,7 @@ private key no longer exists. No network request is made and no real app is
 started: the helper is run against fixture folders with launching disabled."""
 
 import base64
+import contextlib
 import hashlib
 import io
 import json
@@ -347,15 +348,66 @@ class InstallTests(unittest.TestCase):
             self.assertIn("app folder was in use", message)
             self.assertIn(message, PORTUGUESE)
 
+    @unittest.skipUnless(sys.platform == "win32", "The swap helper is a Windows batch file")
+    def test_an_old_copy_that_cannot_be_removed_never_takes_the_app_inside_it(self):
+        for staged_in_use in (False, True):
+            with self.subTest(staged_in_use=staged_in_use), tempfile.TemporaryDirectory() as folder:
+                folder = Path(folder)
+                location = folder / "Luís & Co (test)" / "runtime" / "RoomACControl"
+                location.mkdir(parents=True)
+                (location / "RoomACControl.exe").write_text("old")
+                new = updates.staged(location)
+                new.mkdir()
+                (new / "RoomACControl.exe").write_text("new")
+                # A copy left by the last update with a file still open (an antivirus scan,
+                # say), so the helper cannot remove it.
+                old = updates.previous(location)
+                old.mkdir()
+                (old / "stuck.dll").write_text("x")
+                with contextlib.ExitStack() as held:
+                    held.enter_context((old / "stuck.dll").open("rb"))
+                    if staged_in_use:  # The new version cannot move either, so the update rolls back.
+                        held.enter_context((new / "RoomACControl.exe").open("rb"))
+                    helper = updates.launch_helper(
+                        location,
+                        "9.9.9",
+                        folder=folder / "updates",
+                        pid=999999,
+                        popen=subprocess.Popen,
+                        extra={"UPDATE_LAUNCH": "0", "UPDATE_TRIES": "1"},
+                    )
+                    self.assertEqual(helper.wait(timeout=60), 1 if staged_in_use else 0)
+                # The app is never moved into the old copy, so it always starts from its folder.
+                self.assertFalse((old / "RoomACControl").exists())
+                expected = "old" if staged_in_use else "new"
+                self.assertEqual((location / "RoomACControl.exe").read_text(), expected)
+                aside = list(location.parent.glob("RoomACControl.old-*"))
+                self.assertEqual(len(aside), 0 if staged_in_use else 1)
+                for path in aside:  # A fresh name, which the next start recognises and removes.
+                    self.assertTrue(path.name.removeprefix("RoomACControl.old-").isdigit())
+                    self.assertEqual((path / "RoomACControl.exe").read_text(), "old")
+                message = updates.finish(location, "9.9.9", folder / "updates")
+                if staged_in_use:
+                    self.assertIn("app folder was in use", message)
+                else:
+                    self.assertEqual(message, "Updated to version 9.9.9.")
+                # Once nothing holds them, the next start removes every copy set aside.
+                self.assertEqual(sorted(path.name for path in location.parent.iterdir()), ["RoomACControl"])
+
     def test_finish_reports_nothing_without_an_update_and_tidies_leftovers(self):
         with tempfile.TemporaryDirectory() as folder:
             folder = Path(folder)
             location = folder / "runtime" / "RoomACControl"
-            for leftover in (updates.previous(location), updates.staged(location)):
+            aside = location.with_name("RoomACControl.old-4242")
+            for leftover in (updates.previous(location), updates.staged(location), aside):
                 leftover.mkdir(parents=True)
+            backup = location.with_name("RoomACControl.old-backup")  # Someone's own copy stays.
+            backup.mkdir()
             (folder / "Room-AC-Control-for-hOn-9.9.9-Windows-x64.zip.part").write_bytes(b"x")
             self.assertIsNone(updates.finish(location, "0.1.23", folder))
             self.assertFalse(updates.previous(location).exists() or updates.staged(location).exists())
+            self.assertFalse(aside.exists())
+            self.assertTrue(backup.exists())
             self.assertEqual(list(folder.glob("*.zip*")), [])
 
 
