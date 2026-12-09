@@ -1,17 +1,21 @@
 """Updates window and header badge, offline: no network request, no helper,
 no real install. Fixture runtimes live in a temporary folder."""
 
+import asyncio
+import gc
 import sys
 import tempfile
 import time
 import tkinter as tk
 import zipfile
 from pathlib import Path
+from tkinter import messagebox
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from room_ac_control import updates
+from room_ac_control.controller import ControlError
 from room_ac_control.dashboard import App
 from room_ac_control.demo import devices
 from room_ac_control.smooth import texts as canvas_texts
@@ -139,10 +143,41 @@ try:
             bar.label.cget("text")
         )
         assert bar.bar.winfo_ismapped() and not bar.button.winfo_ismapped() and not bar.close.winfo_ismapped()
+        # A command is still with hOn when the update is ready: closing would cancel it and
+        # leave its outcome unknown, so the restart waits for its answer, and for the person
+        # to read the message about it.
+        request_done, open_while_closing = threading.Event(), []
+
+        async def slow_command():
+            while not request_done.is_set():
+                await asyncio.sleep(0.02)
+            raise ControlError("The cloud service did not accept the command. Sign in again.")
+
+        def message_box(*args, **options):
+            # Stands in for the message box, which runs its own event loop while it is open.
+            deadline = time.monotonic() + 1
+            while time.monotonic() < deadline:
+                root.update()
+                root.after(20)
+            open_while_closing.append(app.closing)
+
+        # Free Tk objects here, on the main thread: collected on the worker's thread, which this
+        # starts, Tcl complains that they were deleted by the wrong thread.
+        gc.collect()
+        app.worker.submit(slow_command(), None, "command")
         carry_on.set()
         settle(root, lambda: app.updater.state == "ready")
         assert bar.label.cget("text") == "Restarting to finish the update…" and bar.frame.winfo_ismapped()
-        settle(root, lambda: app.closing)
+        deadline = time.monotonic() + 1.5
+        while time.monotonic() < deadline:
+            root.update()
+            root.after(20)
+        assert not app.closing and not helper.called, "The app closed while a cloud request was running"
+        assert app.busy  # Meanwhile nothing new can be edited or sent.
+        with patch.object(messagebox, "showerror", side_effect=message_box):
+            request_done.set()
+            settle(root, lambda: app.closing)
+        assert open_while_closing == [False], "The app closed while the message about the command was open"
     helper.assert_called_once_with(location, "9.9.9")
     # The "Updating…" window takes over while the app is closed.
     (version, _pid, texts, colors, *_), options = window.call_args

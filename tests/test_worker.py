@@ -2,6 +2,8 @@
 
 import asyncio
 import gc
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -109,6 +111,30 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(second[1], "slow")
         self.assertEqual(ran, [])
         self.assertEqual(self.result(returns("next")), (self.done, "next", None, "refresh"))  # The lock is free.
+
+    def test_it_is_idle_only_once_every_operation_has_finished(self):
+        # A restart for an update waits for this, so a command is never cut off.
+        self.assertTrue(self.worker.idle)
+        release = threading.Event()
+
+        async def waits():
+            while not release.is_set():
+                await asyncio.sleep(0.01)
+            return "sent"
+
+        with patch.object(worker_module, "QUEUE_TIMEOUT", 0.05):
+            self.worker.submit(waits(), self.done, "command")
+            self.worker.submit(returns("queued"), self.done, "schedule", on_error=self.failed)  # Gives up.
+            self.assertFalse(self.worker.idle)
+            self.assertEqual(self.worker.results.get(timeout=10)[2], BUSY)
+            self.assertFalse(self.worker.idle)  # The command is still with the cloud.
+            release.set()
+            self.assertEqual(self.worker.results.get(timeout=10)[1], "sent")
+        self.result(fails(TimeoutError()), "command")
+        deadline = time.monotonic() + 5
+        while not self.worker.idle and time.monotonic() < deadline:
+            time.sleep(0.01)
+        self.assertTrue(self.worker.idle)
 
     def test_a_slow_sign_in_says_so(self):
         error = self.result(fails(TimeoutError()), "login")[2]

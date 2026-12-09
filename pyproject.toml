@@ -20,7 +20,7 @@ room-ac-control = "room_ac_control.app:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-room_ac_control = ["assets/*.png", "assets/*.ico"]
+room_ac_control = ["assets/*.png", "assets/*.ico", "assets/fonts/*.ttf", "assets/fonts/OFL.txt"]
 
 [tool.setuptools.dynamic]
 dependencies = {file = ["requirements.txt"]}

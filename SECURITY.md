@@ -112,8 +112,10 @@ Two small helpers in `%LOCALAPPDATA%\RoomACControl\updates` finish the update
 after the app has exited. Paths reach them only through environment variables.
 
 - `apply-update.cmd`, for a portable copy, renames `runtime\RoomACControl` to
-  `RoomACControl.old` and the new copy into place, then starts it. If either
-  rename fails, it restores the previous folder.
+  `RoomACControl.old` and the new copy into place, then starts it. If an old
+  copy from an earlier update cannot be removed, the current one goes to
+  `RoomACControl.old-<number>` instead. If either rename fails, it restores the
+  previous folder. The next start removes the copies set aside.
 - `install-update.cmd`, for an installed copy, runs the verified installer
   silently: `msiexec /i` for an MSI install, or Setup.exe with `/quiet`. Both
   are per-user and need no administrator rights. Windows Installer rolls back
@@ -130,9 +132,12 @@ after the app has exited. Paths reach them only through environment variables.
   next successful update. It lists local paths, so review it before sharing.
 
 Someone who controls both the signing key and the release page could ship a
-malicious update; the key is kept separate from the GitHub account credentials
-for that reason. Source checkouts and the offline preview never check or
-install updates.
+malicious update. The key is not kept apart from the maintainer's GitHub
+account: it is a secret of the `release` environment, so whoever takes over that
+account could change the workflow on `main`, approve a release run and publish a
+signed update. In-app updates are therefore only as safe as that account's
+sign-in. Source checkouts and the offline preview never check or install
+updates.
 
 Menus, timer previews, status refresh and offline tests do not operate the AC.
 Live **Set** and **Stop** timer buttons, and the **Schedules** window, create,
