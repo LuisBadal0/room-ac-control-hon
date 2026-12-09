@@ -26,6 +26,9 @@ docs/PROJECT_PREVIEW.md
 *.tmp
 *.key
 *.pem
+*.pfx
+*.p12
+*.ppk
 credentials*.json
 tokens*.json
 state*.json

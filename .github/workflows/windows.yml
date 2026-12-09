@@ -144,59 +144,54 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-  release:
-    # Signs and publishes. The signing key is a secret of the "release"
-    # environment, which only runs from main after the owner approves the run.
+  sign:
+    # Signs the in-app update manifests. Only this job reads the signing key, a secret of
+    # the "release" environment, which only runs from main after the owner approves the run.
+    # It can only read the repository: the release job publishes and never sees the key.
     if: needs.decide.outputs.publish == 'true'
     needs: [build, installer-update, decide]
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     environment: release
     concurrency:
-      group: release
+      group: release-signing
       cancel-in-progress: false
     permissions:
-      contents: write
-      id-token: write
-      attestations: write
+      contents: read
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: Room-AC-Control-for-hOn-Windows-x64
           path: release
-      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            release/*.zip
-            release/*.msi
-            release/*-Setup.exe
       - name: Sign the in-app update manifests
         # The app installs an update only when its manifest verifies against the public key
         # built into it, so a release is never published unsigned. There are two manifests:
-        # - update-v2.json, read by apps from 0.13.2, signed with UPDATE_SIGNING_KEY;
+        # - update-v2.json, read by apps from 0.13.2, signed here with UPDATE_SIGNING_KEY;
         # - update.json, read by older apps, which trust only the previous key (exposed, so
-        #   retired). It always points at 0.13.2 (BRIDGE_TAG): that release signed it once with
-        #   LEGACY_UPDATE_SIGNING_KEY and every later release republishes the same files. So an
-        #   older app updates to 0.13.2 first, then from there to the latest release.
+        #   retired and no longer kept anywhere in CI). It always points at 0.13.2
+        #   (BRIDGE_TAG): that release signed it once and every later release republishes
+        #   the same bytes, checked against the hashes below. So an older app updates to
+        #   0.13.2 first, then from there to the latest release.
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.decide.outputs.tag }}
           BRIDGE_TAG: v0.13.2
-          # The last release whose app trusts the previous key.
-          LEGACY_KEY_REF: v0.13.1
+          BRIDGE_MANIFEST_SHA256: 85471c6e96305752767dafd9b632d4dd9f184f120db6e592bc5d86f68a8e2512
+          BRIDGE_SIGNATURE_SHA256: 9a50b6a52e64a38907fe3fdc4284d3dc28188994ecfc7e80f0f794e86926727d
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-          LEGACY_UPDATE_SIGNING_KEY: ${{ secrets.LEGACY_UPDATE_SIGNING_KEY }}
         run: |
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
             echo "UPDATE_SIGNING_KEY is not set; refusing to publish an unsigned update." >&2
             exit 1
           fi
-          sign() {  # sign <secret variable> <file>: writes <file>.sig
-            local key="$RUNNER_TEMP/update-signing-key.pem"
-            (umask 077; printenv "$1" > "$key")
+          key="$RUNNER_TEMP/update-signing-key.pem"
+          # The key file goes however the step ends, also when openssl fails.
+          trap 'rm -f "$key"' EXIT
+          sign() {  # sign <file>: writes <file>.sig with UPDATE_SIGNING_KEY
+            (umask 077; printenv UPDATE_SIGNING_KEY > "$key")
             openssl dgst -sha256 -sign "$key" -sigopt rsa_padding_mode:pss -sigopt rsa_pss_saltlen:32 \
-              -out "$2.sig" "$2"
+              -out "$1.sig" "$1"
             rm -f "$key"
           }
           verify() {  # verify <git ref> <file>: against packaging/update-signing-key.pub at that ref
@@ -220,26 +215,54 @@ jobs:
               manifest[field] = {"name": os.path.basename(file), **signed(file)}
           print(json.dumps(manifest, indent=2))
           PY
-          sign UPDATE_SIGNING_KEY release/update-v2.json
+          sign release/update-v2.json
           # This version's app must accept its own successor's key, and installed copies
           # (the latest release, once it reads update-v2.json) must accept this release.
           verify "$GITHUB_SHA" release/update-v2.json
-          if gh release view "$BRIDGE_TAG" >/dev/null 2>&1; then
-            verify "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" release/update-v2.json
-            gh release download "$BRIDGE_TAG" -p update.json -p update.json.sig -D release
-          elif [ "$TAG" = "$BRIDGE_TAG" ]; then
-            if [ -z "$LEGACY_UPDATE_SIGNING_KEY" ]; then
-              echo "LEGACY_UPDATE_SIGNING_KEY is not set; $BRIDGE_TAG must sign update.json with it." >&2
-              exit 1
-            fi
-            cp release/update-v2.json release/update.json
-            sign LEGACY_UPDATE_SIGNING_KEY release/update.json
-          else
-            echo "$BRIDGE_TAG is not released yet; release it before $TAG." >&2
-            exit 1
-          fi
-          # Older apps must still accept update.json: it moves them to the bridge release.
-          verify "$LEGACY_KEY_REF" release/update.json
+          verify "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" release/update-v2.json
+          # Older apps must still find the bridge manifest exactly as it was first published.
+          gh release download "$BRIDGE_TAG" -p update.json -p update.json.sig -D release
+          printf '%s  %s\n' "$BRIDGE_MANIFEST_SHA256" update.json "$BRIDGE_SIGNATURE_SHA256" update.json.sig \
+            | (cd release && sha256sum --check --strict)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: update-manifests
+          path: |
+            release/update-v2.json
+            release/update-v2.json.sig
+            release/update.json
+            release/update.json.sig
+          if-no-files-found: error
+
+  release:
+    # Publishes the release with the manifests the sign job signed. It can write releases
+    # and attestations, and never sees the signing key.
+    if: needs.decide.outputs.publish == 'true'
+    needs: [decide, sign]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Room-AC-Control-for-hOn-Windows-x64
+          path: release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: update-manifests
+          path: release
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            release/*.zip
+            release/*.msi
+            release/*-Setup.exe
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
