@@ -118,9 +118,12 @@ after the app has exited. Paths reach them only through environment variables.
   next successful update. It lists local paths, so review it before sharing.
 
 Someone who controls both the signing key and the release page could ship a
-malicious update; the key is kept separate from the GitHub account credentials
-for that reason. Source checkouts and the offline preview never check or
-install updates.
+malicious update. The key is not kept apart from the maintainer's GitHub
+account: it is a secret of the `release` environment, so whoever takes over that
+account could change the workflow on `main`, approve a release run and publish a
+signed update. In-app updates are therefore only as safe as that account's
+sign-in. Source checkouts and the offline preview never check or install
+updates.
 
 Menus, timer previews, status refresh and offline tests do not operate the AC.
 Live **Set** and **Stop** timer buttons, and the **Schedules** window, create,
