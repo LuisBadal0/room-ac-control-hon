@@ -4,6 +4,7 @@ import json
 import re
 import sys
 import tempfile
+import tomllib
 import unittest
 import xml.etree.ElementTree as ElementTree
 import zipfile
@@ -14,6 +15,17 @@ sys.path.insert(0, str(ROOT / "tools"))
 import build_installers  # noqa: E402
 
 WXS = "{http://wixtoolset.org/schemas/v4/wxs}"
+
+
+class PackageDataTests(unittest.TestCase):
+    def test_the_python_package_carries_every_asset_the_app_loads(self):
+        """PyInstaller copies the whole assets folder; a wheel takes only what package-data names."""
+        package = ROOT / "src" / "room_ac_control"
+        settings = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+        patterns = settings["tool"]["setuptools"]["package-data"]["room_ac_control"]
+        carried = {path for pattern in patterns for path in package.glob(pattern)}
+        assets = {path for path in (package / "assets").rglob("*") if path.is_file() and path.name != "README.md"}
+        self.assertEqual(sorted(path.relative_to(package).as_posix() for path in assets - carried), [])
 
 
 class InstallerTests(unittest.TestCase):
