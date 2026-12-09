@@ -127,6 +127,9 @@ class StatusMixin:
             # When the outcome is unknown the command may still have reached the AC.
             if not text.endswith(UNKNOWN_OUTCOME):
                 self.own_change_until.pop(device_id, None)
+            # This command discarded any automatic refresh still in flight, so start the next
+            # one here, as timers do; it also shows what the AC reports now.
+            self.schedule_auto(750)
             self.show_error(text)
 
         device_id = self.selected["id"]
