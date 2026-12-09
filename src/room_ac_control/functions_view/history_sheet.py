@@ -225,7 +225,9 @@ class HistorySheetMixin:
             states[device["id"]] = {"status": "ready", "values": energy(device)}
             return
         if state and state["status"] == "ready":
-            state["asking"] = True  # The values shown stay until hOn answers.
+            # The values shown stay while hOn is asked. If it cannot answer, the sheet says so
+            # with Try again rather than show values that may be hours old as current.
+            state["asking"] = True
         else:
             states[device["id"]] = {"status": "loading"}
 
