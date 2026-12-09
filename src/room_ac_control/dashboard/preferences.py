@@ -113,20 +113,33 @@ class PreferencesMixin:
         }
         self.settings_button.set_badge(waiting)
         self.update_notice_bar.refresh()
-        if self.updater.state == "ready":
-            # The person clicked Update; the helper waits for this process to exit.
-            try:
-                applied = not self.updater.applied and self.updater.apply(self.update_progress())
-            except OSError as error:
-                diagnostics.record("update_failed", error)
-                self.updater.state, self.updater.error = (
-                    "failed",
-                    "Could not start the update helper. Nothing was changed.",
-                )
-                self.updater.notify()
-                return
-            if applied:
-                self.root.after(300, self.close)
+
+    def finish_update(self):
+        """Hand a ready update to its helper and close, once no cloud request is running.
+
+        The person clicked Update; the helper waits for this process to exit. Closing cancels
+        whatever the worker is doing, so a command, timer or schedule still with hOn would be
+        cut off and its outcome unknown. poll() calls this every 100 ms after it has handled
+        every result, and not while show_error's message box about a result is open."""
+        if self.closing or self.updater.applied:
+            return
+        if not self.busy:
+            self.set_busy(True)  # The app is restarting: nothing new is edited or sent.
+        if not self.worker.idle or not self.worker.results.empty():
+            return
+        try:
+            applied = self.updater.apply(self.update_progress())
+        except OSError as error:
+            diagnostics.record("update_failed", error)
+            self.updater.state, self.updater.error = (
+                "failed",
+                "Could not start the update helper. Nothing was changed.",
+            )
+            self.set_busy(False)
+            self.updater.notify()
+            return
+        if applied:
+            self.root.after(300, self.close)
 
     def update_progress(self):
         """Text and colours for the window that shows the update while the app is closed."""

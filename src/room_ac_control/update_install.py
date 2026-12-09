@@ -159,9 +159,17 @@ if not errorlevel 1 (
     goto wait
 )
 if exist "%UPDATE_OLD%" rmdir /s /q "%UPDATE_OLD%"
+rem An old copy that could not be removed (a file in it still open) would take the app
+rem inside it, so the app is set aside under a name nothing uses yet.
+set "UPDATE_ASIDE=%UPDATE_OLD%"
+:aside
+if not exist "%UPDATE_ASIDE%" goto aside_found
+set "UPDATE_ASIDE=%UPDATE_OLD%-%RANDOM%"
+goto aside
+:aside_found
 set /a TRIES=0
 :swap
-move "%UPDATE_CURRENT%" "%UPDATE_OLD%" >nul 2>&1
+move "%UPDATE_CURRENT%" "%UPDATE_ASIDE%" >nul 2>&1
 if not errorlevel 1 goto place
 if %TRIES% geq %UPDATE_TRIES% goto failed
 set /a TRIES+=1
@@ -170,7 +178,7 @@ goto swap
 :place
 move "%UPDATE_STAGED%" "%UPDATE_CURRENT%" >nul 2>&1
 if not errorlevel 1 goto done
-move "%UPDATE_OLD%" "%UPDATE_CURRENT%" >nul 2>&1
+move "%UPDATE_ASIDE%" "%UPDATE_CURRENT%" >nul 2>&1
 goto failed
 :done
 > "%UPDATE_RESULT%" echo {"ok": true, "version": "%UPDATE_VERSION%"}
@@ -330,7 +338,11 @@ def finish(location, current, folder=None):
         pass
     result.unlink(missing_ok=True)
     if location is not None:
-        for leftover in (previous(location), staged(location)):
+        # RoomACControl.old-<number> is where the helper set the app aside when an older
+        # RoomACControl.old could not be removed.
+        prefix = previous(location).name + "-"
+        aside = [path for path in location.parent.glob(prefix + "*") if path.name[len(prefix) :].isdigit()]
+        for leftover in (previous(location), staged(location), *aside):
             shutil.rmtree(leftover, ignore_errors=True)
     if folder.exists():
         for download in folder.glob("Room-AC-Control-for-hOn-*"):

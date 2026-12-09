@@ -107,6 +107,26 @@ class UpdateLockTests(unittest.TestCase):
         code, _ = self.run_tool("alpha==1.1", "--allow-new", uploaded="2026-02-25T00:00:00.000000Z")
         self.assertEqual(code, 0)
 
+    def test_a_wheel_added_lately_to_an_old_release_waits_two_weeks_too(self):
+        # PyPI accepts new wheels for an existing version; every hash goes into the lock, so
+        # the newest one decides, not the date the version first appeared.
+        old_release = release("alpha", "1.1", ("1111",), "2025-06-01T00:00:00.000000Z")
+        old_release["urls"].append(
+            {
+                "packagetype": "bdist_wheel",
+                "digests": {"sha256": "9999"},
+                "upload_time_iso_8601": "2026-02-27T00:00:00Z",
+            }
+        )
+        output = io.StringIO()
+        with redirect_stdout(output):
+            code = update_lock.main(
+                ["alpha==1.1"], fetcher=lambda name, version: old_release, now=datetime(2026, 3, 1, tzinfo=UTC)
+            )
+        self.assertEqual(code, 1)
+        self.assertIn("2026-02-27", output.getvalue())
+        self.assertEqual(self.lock.read_text(encoding="utf-8"), LOCK)
+
     def test_refuses_packages_that_no_lock_pins(self):
         code, output = self.run_tool("gamma==1.0")
         self.assertEqual(code, 1)
