@@ -223,9 +223,12 @@ def launch_helper(location, version, folder=None, pid=None, popen=subprocess.Pop
 # Runs the signed installer once the app has exited. Windows Installer rolls back
 # a failed install, so the previous version stays. Exit codes: 0 done, 3010/1641
 # done but Windows wants a restart, 1618 another installation was running.
-# The installer's SHA-256 was checked against the signed manifest when it was downloaded;
-# the helper checks it again just before running it, because the updates folder is the
-# user's to write to, and refuses to run it when the hash cannot be read or differs.
+# The installer's SHA-256 was checked against the signed manifest when it was downloaded.
+# The updates folder is the user's to write to, so the helper checks it again just before
+# running it: with certutil, then PowerShell when certutil is blocked or disagrees (it
+# prints errors where the hash would be). A mismatch is "changed"; no hash at all is
+# "unchecked". Either way nothing runs. This narrows, but cannot close, the moment in
+# which another program of the same user could swap the file.
 # UPDATE_FAKE_EXIT stands in for the installer in tests, so no test installs anything.
 INSTALLER_HELPER = r"""@echo off
 setlocal DisableDelayedExpansion
@@ -238,13 +241,17 @@ if not errorlevel 1 (
     ping -n 2 127.0.0.1 >nul
     goto wait
 )
-if not defined UPDATE_SHA256 goto changed
+if not defined UPDATE_SHA256 goto unchecked
 set "UPDATE_FOUND="
 for /f "skip=1 delims=" %%h in ('%SystemRoot%\System32\certutil.exe -hashfile "%UPDATE_INSTALLER%" SHA256 2^>nul') do if not defined UPDATE_FOUND set "UPDATE_FOUND=%%h"
-if not defined UPDATE_FOUND goto changed
 rem Older versions of certutil put a space between bytes.
-set "UPDATE_FOUND=%UPDATE_FOUND: =%"
-if /i not "%UPDATE_FOUND%"=="%UPDATE_SHA256%" goto changed
+if defined UPDATE_FOUND set "UPDATE_FOUND=%UPDATE_FOUND: =%"
+if /i "%UPDATE_FOUND%"=="%UPDATE_SHA256%" goto checked
+%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "try { $found = (Get-FileHash -LiteralPath $env:UPDATE_INSTALLER -Algorithm SHA256 -ErrorAction Stop).Hash } catch { exit 1 }; if ($found -eq $env:UPDATE_SHA256) { exit 0 }; exit 10" >nul 2>&1
+set UPDATE_CHECK=%errorlevel%
+if "%UPDATE_CHECK%"=="10" goto changed
+if not "%UPDATE_CHECK%"=="0" goto unchecked
+:checked
 if defined UPDATE_FAKE_EXIT (
     set UPDATE_CODE=%UPDATE_FAKE_EXIT%
     goto installed
@@ -271,6 +278,10 @@ if not "%UPDATE_LAUNCH%"=="0" start "" "%UPDATE_APP%"
 exit /b 0
 :changed
 > "%UPDATE_RESULT%" echo {"ok": false, "version": "%UPDATE_VERSION%", "reason": "changed"}
+if not "%UPDATE_LAUNCH%"=="0" start "" "%UPDATE_APP%"
+exit /b 1
+:unchecked
+> "%UPDATE_RESULT%" echo {"ok": false, "version": "%UPDATE_VERSION%", "reason": "unchecked"}
 if not "%UPDATE_LAUNCH%"=="0" start "" "%UPDATE_APP%"
 exit /b 1
 :gave_up
@@ -339,6 +350,11 @@ def finish(location, current, folder=None):
         elif outcome.get("reason") == "changed":
             message = (
                 "The update was not installed because its installer changed after it was downloaded. "
+                f"Room AC Control is still on version {current}."
+            )
+        elif outcome.get("reason") == "unchecked":
+            message = (
+                "The update was not installed because its installer could not be checked. "
                 f"Room AC Control is still on version {current}."
             )
         elif outcome.get("reason") == "installer-busy":

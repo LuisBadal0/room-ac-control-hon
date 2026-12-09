@@ -19,7 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from room_ac_control import update_progress, updates
+from room_ac_control import update_install, update_progress, updates
 from room_ac_control.i18n import Translator
 from room_ac_control.secure_state import SecureState
 from room_ac_control.translations import PORTUGUESE
@@ -855,11 +855,11 @@ class InstalledCopyTests(unittest.TestCase):
         installer = self.updates / "Room-AC-Control-for-hOn-9.9.9-Windows-x64 (1).msi"
         signed = hashlib.sha256(b"signed installer").hexdigest()
         cases = (
-            ("changed", b"other installer", signed),
-            ("missing", None, signed),
-            ("no hash", b"signed installer", ""),
+            ("changed", b"other installer", signed, "changed", "changed after it was downloaded"),
+            ("missing", None, signed, "unchecked", "could not be checked"),
+            ("no hash", b"signed installer", "", "unchecked", "could not be checked"),
         )
-        for name, data, sha256 in cases:
+        for name, data, sha256, reason, expected in cases:
             with self.subTest(name):
                 self.updates.mkdir(exist_ok=True)
                 installer.unlink(missing_ok=True)
@@ -879,10 +879,35 @@ class InstalledCopyTests(unittest.TestCase):
                 )
                 self.assertEqual(helper.wait(timeout=60), 1)
                 result = json.loads((self.updates / "result.json").read_text(encoding="utf-8"))
-                self.assertEqual(result["reason"], "changed")
+                self.assertEqual(result["reason"], reason)
                 message = updates.finish(self.location, "9.9.9", self.updates)
-                self.assertIn("changed after it was downloaded", message)
+                self.assertIn(expected, message)
                 self.assertIn("continua na versão 9.9.9", Translator("pt-PT").translate(message))
+
+    @unittest.skipUnless(sys.platform == "win32", "The installer helper is a Windows batch file")
+    def test_installer_helper_checks_with_powershell_when_certutil_is_blocked(self):
+        blocked = update_install.INSTALLER_HELPER.replace("certutil.exe", "blocked-certutil.exe")
+        self.assertNotEqual(blocked, update_install.INSTALLER_HELPER)
+        installer = self.updates / "Room-AC-Control-for-hOn-9.9.9-Windows-x64.msi"
+        for data, code, reason in ((b"signed installer", 0, None), (b"other installer", 1, "changed")):
+            with self.subTest(reason=reason), patch.object(update_install, "INSTALLER_HELPER", blocked):
+                self.updates.mkdir(exist_ok=True)
+                installer.write_bytes(data)
+                helper = updates.launch_installer_helper(
+                    self.location,
+                    "msi",
+                    installer,
+                    "9.9.9",
+                    hashlib.sha256(b"signed installer").hexdigest(),
+                    folder=self.updates,
+                    pid=99999999,
+                    popen=subprocess.Popen,
+                    extra={"UPDATE_LAUNCH": "0", "UPDATE_FAKE_EXIT": "0"},
+                )
+                self.assertEqual(helper.wait(timeout=60), code)
+                result = json.loads((self.updates / "result.json").read_text(encoding="utf-8"))
+                self.assertEqual(result.get("reason"), reason)
+                updates.finish(self.location, "9.9.9", self.updates)
 
 
 class PreferenceAndLanguageTests(unittest.TestCase):

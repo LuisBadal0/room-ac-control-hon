@@ -24,9 +24,9 @@ def jobs():
     return dict(zip(parts[1::2], parts[2::2]))
 
 
-def signing_script():
-    """The shell script of the step that signs the update manifests."""
-    step = jobs()["sign"].split("- name: Sign the in-app update manifests\n", 1)[1]
+def step_script(job, name):
+    """The shell script of one step of a job."""
+    step = jobs()[job].split(f"- name: {name}\n", 1)[1]
     script = step.split("        run: |\n", 1)[1]
     lines = []
     for line in script.splitlines():
@@ -58,6 +58,9 @@ class SigningJobTests(unittest.TestCase):
         self.assertIn("needs: [decide, sign]", found["release"])
         self.assertNotIn("environment:", found["release"])
         self.assertIn("gh release create", found["release"])
+        # The key's job calls no GitHub API; checks against other releases happen where it publishes.
+        self.assertNotIn("GH_TOKEN", sign)
+        self.assertIn("releases/latest", found["release"])
 
     def test_the_retired_key_is_gone_and_the_bridge_manifest_is_pinned(self):
         self.assertNotIn("LEGACY", WORKFLOW)
@@ -83,7 +86,7 @@ class SigningScriptTests(unittest.TestCase):
         )
 
     def test_the_key_file_is_removed_even_when_signing_fails(self):
-        script = signing_script()
+        script = step_script("sign", "Sign the in-app update manifest")
         # Everything up to the sign function, then one signature that openssl refuses.
         setup = script[: script.index("\n}\n", script.index("sign() {")) + 3]
         stand_in = 'openssl() { cp "$4" "$RUNNER_TEMP/key-openssl-saw"; return 1; }\n'
@@ -96,7 +99,7 @@ class SigningScriptTests(unittest.TestCase):
         self.assertFalse((self.root / "update-signing-key.pem").exists())
 
     def test_the_bridge_manifest_must_match_its_pinned_hashes(self):
-        script = signing_script()
+        script = step_script("release", "Check the in-app update manifests")
         check = script[script.index("printf '%s  %s\\n'") :]
         release = self.root / "release"
         release.mkdir()

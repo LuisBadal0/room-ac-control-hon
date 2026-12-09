@@ -12,7 +12,7 @@ section above it.
 
 ### Fixed
 
-- An installed copy checks the downloaded installer once more just before it runs, and installs nothing if the file changed after the download.
+- An installed copy checks the downloaded installer once more just before it runs, and installs nothing if the file changed after the download or cannot be checked.
 
 ## [0.14.0] - 2026-12-08
 

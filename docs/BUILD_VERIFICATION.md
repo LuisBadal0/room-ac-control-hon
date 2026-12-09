@@ -60,13 +60,15 @@ publisher or prove correspondence to the source. Inspect the executable with
 offline tests, UI checks and portable packaging for pull requests and pushes to
 `main`. The workflow uses immutable action commit IDs, hash-verified installs,
 and read-only permissions for PR builds. Only the release job, which runs after
-pushes to `main` once the maintainer approves it, uses temporary write permissions for
-attestations and release assets. Editing workflows through the
+pushes to `main` once the maintainer has approved signing, uses temporary write
+permissions for attestations and release assets. Editing workflows through the
 CLI requires a credential permitted to manage them; the GitHub web editor is
-also supported. The workflow file stores no credentials; the release job reads
+also supported. The workflow file stores no credentials; the sign job reads
 the update-signing key from the `UPDATE_SIGNING_KEY` secret of the `release`
 environment, which only `main` can use and which waits for the maintainer's
-approval. No other job, and no pull request run, can read it.
+approval. That job only signs: it can only read the repository, calls no GitHub
+API and deletes the key file however its step ends. The release job, which
+publishes, never sees the key. No other job, and no pull request run, can read it.
 
 When a merge to `main` carries an app version with no release yet, CI builds
 it and waits for the maintainer to approve the release run, which attests and publishes `v<version>` with the ZIP, the MSI,
@@ -88,20 +90,21 @@ project does not claim byte-identical reproducible Windows binaries.
 
 Each release also publishes signed update manifests: JSON with the version, the
 tag, and the name, size and SHA-256 of the ZIP, the MSI and Setup.exe, each with
-an RSA-PSS SHA-256 signature (`.sig`). The release job signs in the `release`
-environment, refuses to publish when a key is missing, and verifies every
-signature before publishing. There are two manifests, because the first update
-key was retired in 0.13.2 after it was exposed:
+an RSA-PSS SHA-256 signature (`.sig`). The sign job signs in the `release`
+environment and stops when the key is missing; the release job checks both
+manifests before publishing, one release at a time. There are two manifests,
+because the first update key was retired in 0.13.2 after it was exposed:
 
 - `update-v2.json`, read by the app from 0.13.2. It is signed with the
   `UPDATE_SIGNING_KEY` secret and verified against `packaging/update-signing-key.pub`
   at the release commit and at the latest release, the key installed copies trust.
 - `update.json`, read by older apps, which trust only the retired key. It always
-  describes 0.13.2: that release signed it once with the retired key
-  (`LEGACY_UPDATE_SIGNING_KEY`), and every later release republishes the same
-  two files. It is verified against the key at v0.13.1. So an older app updates
-  to 0.13.2 first, then from there to the latest release. The retired key is no
-  longer needed and is not kept in CI.
+  describes 0.13.2: that release signed it once with the retired key, and every
+  later release republishes the same two files, checked against SHA-256 hashes
+  fixed in the workflow. A signature check would prove nothing here, because
+  the retired key was exposed. So an older app updates to 0.13.2 first, then
+  from there to the latest release. The retired key is no longer needed and is
+  not kept in CI.
 
 The app embeds the public key (`room_ac_control.updates.PUBLIC_KEY`, kept equal
 to the file by `tests/test_updates.py`) and verifies with `awscrt`, which it

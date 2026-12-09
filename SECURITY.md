@@ -119,8 +119,11 @@ after the app has exited. Paths reach them only through environment variables.
   are per-user and need no administrator rights. Windows Installer rolls back
   a failed installation, so the previous version stays. Just before running
   the installer, the helper checks its SHA-256 against the signed manifest
-  again, because that folder is the user's to write to, and runs nothing if
-  the file changed or cannot be read. The installer's log,
+  again (with `certutil`, or PowerShell's `Get-FileHash` if that is blocked),
+  because that folder is the user's to write to, and runs nothing if the file
+  changed or cannot be checked. This narrows, but cannot close, the moment in
+  which another program running as the same user could swap the file. The
+  installer's log,
   `install.log`, stays in that folder after a failure and is removed after the
   next successful update. It lists local paths, so review it before sharing.
 
