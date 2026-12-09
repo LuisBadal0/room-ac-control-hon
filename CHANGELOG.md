@@ -12,7 +12,7 @@ section above it.
 
 ### Fixed
 
-- The dashboard keeps updating the AC's status on its own after a command fails. If the command failed while an automatic refresh was running, automatic refreshes stopped until you pressed Refresh.
+- The dashboard keeps updating the AC's status on its own after a command or a status load fails. Before, a command that failed while an automatic refresh was running, or a failed first load after choosing another AC, stopped automatic refreshes until a Refresh succeeded.
 
 ## [0.14.0] - 2026-12-08
 
