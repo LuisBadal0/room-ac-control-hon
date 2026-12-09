@@ -7,7 +7,9 @@ started: the helper is run against fixture folders with launching disabled."""
 import base64
 import hashlib
 import io
+import itertools
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -889,8 +891,16 @@ class InstalledCopyTests(unittest.TestCase):
         blocked = update_install.INSTALLER_HELPER.replace("certutil.exe", "blocked-certutil.exe")
         self.assertNotEqual(blocked, update_install.INSTALLER_HELPER)
         installer = self.updates / "Room-AC-Control-for-hOn-9.9.9-Windows-x64.msi"
-        for data, code, reason in ((b"signed installer", 0, None), (b"other installer", 1, "changed")):
-            with self.subTest(reason=reason), patch.object(update_install, "INSTALLER_HELPER", blocked):
+        # As when the app was started from PowerShell 7: its module path would hide Get-FileHash.
+        modules = r"C:\Program Files\PowerShell\7\Modules;" + os.environ.get("PSModulePath", "")
+        cases = ((b"signed installer", 0, None), (b"other installer", 1, "changed"))
+        for (data, code, reason), inherited in itertools.product(cases, (None, modules)):
+            environment = {"PSModulePath": inherited} if inherited else {}
+            with (
+                self.subTest(reason=reason, inherited=bool(inherited)),
+                patch.object(update_install, "INSTALLER_HELPER", blocked),
+                patch.dict(os.environ, environment),
+            ):
                 self.updates.mkdir(exist_ok=True)
                 installer.write_bytes(data)
                 helper = updates.launch_installer_helper(

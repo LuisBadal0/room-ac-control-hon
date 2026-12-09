@@ -249,8 +249,12 @@ for /f "skip=1 delims=" %%h in ('%SystemRoot%\System32\certutil.exe -hashfile "%
 rem Older versions of certutil put a space between bytes.
 if defined UPDATE_FOUND set "UPDATE_FOUND=%UPDATE_FOUND: =%"
 if /i "%UPDATE_FOUND%"=="%UPDATE_SHA256%" goto checked
+rem A PSModulePath inherited from PowerShell 7 hides Get-FileHash from Windows PowerShell,
+rem which rebuilds its own module paths when the variable is unset.
+setlocal
+set "PSModulePath="
 %SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -Command "try { $found = (Get-FileHash -LiteralPath $env:UPDATE_INSTALLER -Algorithm SHA256 -ErrorAction Stop).Hash } catch { exit 1 }; if ($found -eq $env:UPDATE_SHA256) { exit 0 }; exit 10" >nul 2>&1
-set UPDATE_CHECK=%errorlevel%
+endlocal & set "UPDATE_CHECK=%errorlevel%"
 if "%UPDATE_CHECK%"=="10" goto changed
 if not "%UPDATE_CHECK%"=="0" goto unchecked
 :checked
