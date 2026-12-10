@@ -90,9 +90,13 @@ installed only after the person clicks **Update**, and only if:
 - `update-v2.json` verifies with RSA-PSS SHA-256 against the public key built into
   the app. The private key exists only as the `UPDATE_SIGNING_KEY` secret of the
   `release` environment (only `main`, after the maintainer approves the run)
-  and an offline backup kept by the maintainer. Versions before 0.13.2 read
-  `update.json`, signed with a key retired after it was exposed; it only ever
-  offers them 0.13.2.
+  and an offline backup kept by the maintainer. In CI only the `sign` job reads
+  it. That job can only read the repository and deletes the key file however
+  its step ends; the `release` job, which publishes, never sees the key.
+  Versions before 0.13.2 read `update.json`, signed with a key retired after it
+  was exposed and no longer kept in CI; it only ever offers them 0.13.2. Every
+  release republishes 0.13.2's copy unchanged, checked against SHA-256 hashes
+  fixed in the workflow.
 - its version is newer than the installed one, so a signed older release cannot
   downgrade the app;
 - every downloaded file matches the size and SHA-256 signed in `update-v2.json`.
@@ -115,7 +119,15 @@ after the app has exited. Paths reach them only through environment variables.
 - `install-update.cmd`, for an installed copy, runs the verified installer
   silently: `msiexec /i` for an MSI install, or Setup.exe with `/quiet`. Both
   are per-user and need no administrator rights. Windows Installer rolls back
-  a failed installation, so the previous version stays. The installer's log,
+  a failed installation, so the previous version stays. Just before running
+  the installer, the helper checks its SHA-256 against the signed manifest
+  again (with `certutil`, or PowerShell's `Get-FileHash` if that is blocked),
+  because that folder is the user's to write to, and runs nothing if the file
+  changed or cannot be checked. On a PC that blocks both tools, the app asks
+  for the update to be downloaded from the releases page instead. This catches
+  a file replaced or damaged after the download; it is no defence against a
+  program already running as the same user, which could change the helper
+  itself. The installer's log,
   `install.log`, stays in that folder after a failure and is removed after the
   next successful update. It lists local paths, so review it before sharing.
 

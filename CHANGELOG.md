@@ -10,6 +10,10 @@ section above it.
 
 ## [Unreleased]
 
+### Security
+
+- An installed copy checks the downloaded installer once more just before it runs, and installs nothing if the file changed after the download or cannot be checked.
+
 ### Fixed
 
 - An update that Room AC Control has already found stays offered until you install it. Before, the next daily check hid the update, its Update button and the dot on Settings while it ran, and until the following day if it could not reach GitHub.

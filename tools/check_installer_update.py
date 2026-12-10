@@ -13,6 +13,7 @@ already installed, so it never touches a real installation.
 """
 
 import argparse
+import hashlib
 import json
 import os
 import subprocess
@@ -111,6 +112,7 @@ def main():
         args.kind,
         args.new.resolve(),
         args.version,
+        hashlib.sha256(args.new.read_bytes()).hexdigest(),
         folder=work / "updates",
         pid=closing.pid,
         popen=subprocess.Popen,

@@ -46,7 +46,8 @@ only when the user asks. CI publishes the section as the release notes
 (`tools/release_notes.py`, checked by `tests/test_version.py`), after the owner
 approves the `release` environment run. The update-signing key is a secret of
 that environment (required reviewer: the owner; `main` only), read only by the
-release job.
+`sign` job, which can only read the repository; the `release` job publishes and
+never sees the key.
 
 Update a locked Python dependency with
 `.venv\Scripts\python.exe tools/update_lock.py <name>==<version>` (it refuses

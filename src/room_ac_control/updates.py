@@ -295,7 +295,8 @@ class Updater:
             return False
         version = self.release["version"]
         if self.installer:
-            helper = launch_installer_helper(self.location, self.installed, self.installer, version)
+            digest = self.release["installers"][self.installed]["sha256"]
+            helper = launch_installer_helper(self.location, self.installed, self.installer, version, digest)
         else:
             helper = launch_helper(self.location, version)
         self.applied = True
