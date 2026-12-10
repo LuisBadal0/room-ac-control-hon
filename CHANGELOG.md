@@ -12,6 +12,7 @@ section above it.
 
 ### Fixed
 
+- An update that Room AC Control has already found stays offered until you install it. Before, the next daily check hid the update, its Update button and the dot on Settings while it ran, and until the following day if it could not reach GitHub.
 - Updating the portable app can no longer leave it unable to start. When Windows still held a file of the copy kept from an earlier update, the update moved the app inside that copy, and if the new version then could not be put in place, the app folder was gone. The update now sets the app aside under a new name instead.
 - When an update finishes downloading while a command, timer or schedule is still being sent to hOn, Room AC Control now waits for hOn's answer before it restarts, instead of cutting the request off and leaving its outcome unknown. The window's controls stay locked until it restarts.
 - The dashboard keeps updating the AC's status on its own after a command or a status load fails. Before, a command that failed while an automatic refresh was running, or a failed first load after choosing another AC, stopped automatic refreshes until a Refresh succeeded.
