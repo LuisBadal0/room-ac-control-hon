@@ -45,3 +45,15 @@ Thumbs.db
 .DS_Store
 *.apk
 *.xapk
+
+# From the project template: build output, dependencies, personal settings and caches
+out/
+*.zip
+*.exe
+*.msi
+*.xpi
+node_modules/
+target/
+.claude/settings.local.json
+.cache/
+coverage/
