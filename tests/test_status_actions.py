@@ -1,4 +1,5 @@
-"""Sending a command from the dashboard: which notifications it keeps quiet."""
+"""Sending a command from the dashboard: which notifications it keeps quiet, and the
+automatic refresh that follows a failure."""
 
 import unittest
 
@@ -23,9 +24,17 @@ class FakeWorker:
     async def action(self, device_id, action, requested):
         return "Command accepted by the cloud service."
 
+    async def refresh(self, device_id):
+        return {}
+
     def submit(self, coroutine, callback, operation, on_error=None):
         coroutine.close()
         self.submitted = (callback, operation, on_error)
+
+
+class Button:
+    def start_spin(self):
+        pass
 
 
 class Dashboard(StatusMixin):
@@ -40,6 +49,11 @@ class Dashboard(StatusMixin):
         self.worker = FakeWorker()
         self.memory = ProgramMemory(SecureState(persistent=False))
         self.errors = []
+        self.scheduled = []  # Delays of the automatic refreshes asked for.
+        self.refresh_button = Button()
+
+    def schedule_auto(self, delay=15000):
+        self.scheduled.append(delay)
 
     def set_busy(self, value):
         self.busy = value
@@ -62,6 +76,8 @@ class CommandNotificationTests(unittest.TestCase):
         failed("The AC is off. Use Turn on with these settings.")
         self.assertNotIn("fixture-ac", app.own_change_until)
         self.assertEqual(app.errors, ["The AC is off. Use Turn on with these settings."])
+        # The command discarded any refresh in flight, so the next one starts here.
+        self.assertEqual(app.scheduled, [750])
 
     def test_a_command_with_an_unknown_outcome_stays_quiet(self):
         app, failed = self.send()
@@ -69,6 +85,19 @@ class CommandNotificationTests(unittest.TestCase):
         failed(text)
         self.assertIn("fixture-ac", app.own_change_until)  # It may still have reached the AC.
         self.assertEqual(app.errors, [text])
+        self.assertEqual(app.scheduled, [750])  # A refresh soon shows whether it did.
+
+
+class RefreshTests(unittest.TestCase):
+    def test_a_failed_refresh_keeps_refreshing_automatically(self):
+        # Choosing another AC cancels automatic refresh, then loads its status with refresh().
+        app = Dashboard()
+        app.refresh()
+        _, operation, failed = app.worker.submitted
+        self.assertEqual(operation, "refresh")
+        failed("Could not reach the cloud service. Check internet access and try again.")
+        self.assertEqual(app.errors, ["Could not reach the cloud service. Check internet access and try again."])
+        self.assertEqual(app.scheduled, [15000])
 
 
 if __name__ == "__main__":

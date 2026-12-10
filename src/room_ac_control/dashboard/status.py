@@ -32,7 +32,13 @@ class StatusMixin:
                 self.status.set("Status retrieved from the cloud service.")
             self.schedule_auto()
 
-        self.worker.submit(self.worker.controller.refresh(self.selected["id"]), done, "refresh")
+        def failed(text):
+            self.show_error(text)
+            # Choosing another AC stops automatic refresh until its status arrives: when that
+            # load fails, keep refreshing on its own.
+            self.schedule_auto()
+
+        self.worker.submit(self.worker.controller.refresh(self.selected["id"]), done, "refresh", on_error=failed)
 
     def reset_auto(self):
         self.refresh_epoch += 1
@@ -128,6 +134,9 @@ class StatusMixin:
             if not text.endswith(UNKNOWN_OUTCOME):
                 self.own_change_until.pop(device_id, None)
             self.show_error(text)
+            # This command discarded any automatic refresh still in flight, so start the next
+            # one here, as timers do; it also shows what the AC reports now.
+            self.schedule_auto(750)
 
         device_id = self.selected["id"]
         self.worker.submit(

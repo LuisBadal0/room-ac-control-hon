@@ -4,11 +4,14 @@ import copy
 import sys
 import tkinter as tk
 from pathlib import Path
+from tkinter import messagebox
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from room_ac_control.dashboard import App
 from room_ac_control.dashboard.layout import equal
+from room_ac_control.worker import UNKNOWN_OUTCOME
 from tests.ui_smoke import demo_device
 
 root = tk.Tk()
@@ -159,6 +162,24 @@ pump(lambda: len(handled) == 3)
 assert handled == ["later", "History unavailable", "rows"]
 assert app.busy
 app.busy = False
+
+# A command discards the result of an automatic refresh still in flight, so when the command
+# fails it must schedule the next refresh itself; otherwise the status stops updating.
+app.reset_auto()
+app.auto_refresh()
+in_flight = submissions[-1]
+assert in_flight[1] == "auto-refresh" and app.auto_job is None
+with patch.object(messagebox, "showerror") as error_box:
+    app.action("apply", {"ecoMode": "1"})
+    command = submissions[-1]
+    assert command[1] == "command"
+    in_flight[0](new)  # The refresh answers first, but its result is now stale.
+    assert app.auto_job is None
+    app.set_busy(False)  # As the app does for a command's result.
+    command[2]("Could not reach the cloud service. Check internet access and try again." + UNKNOWN_OUTCOME)
+assert error_box.called
+assert app.auto_job is not None, "Automatic refresh stopped after a failed command"
+app.reset_auto()
 
 # Turbo runs alone, as in hOn 2.32.11: the dashboard stages the switches it ends.
 turbo = demo_device()
