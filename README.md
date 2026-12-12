@@ -104,9 +104,10 @@ The preview uses fictional rooms and does not load saved credentials. Use `--pre
 
 Setup and build install full hash-verified Windows dependency locks. `Setup.ps1` prepares source execution; `Build.ps1` produces the portable executable. See [build verification](docs/BUILD_VERIFICATION.md) for checksums, source manifests, optional signing and CI attestations. Binaries remain unsigned until a valid signing certificate is supplied.
 
-Windows UI checks: `tests/run_smoke.py` runs every offline smoke check (`tests/*_smoke.py`), each in its own process, and fails if any fails; CI runs it too. Active CI in `.github/workflows/windows.yml` pins actions to immutable commits, runs offline checks, and builds the portable ZIP, MSI and Setup.exe for pull requests and pushes to main. Merging a PR that bumps the app version automatically builds, attests and publishes the release (for example `v0.14.1`); merges that keep the current version only build.
+Windows UI checks: `tests/run_smoke.py` runs every offline smoke check (`tests/*_smoke.py`), each in its own process, and fails if any fails; CI runs it too. Active CI in `.github/workflows/windows.yml` pins actions to immutable commits, runs offline checks, and builds the portable ZIP, MSI and Setup.exe for pull requests and pushes to main. Merging the release pull request that bumps the app version builds the release; once the maintainer approves the `release` environment run, CI signs, attests and publishes it (for example `v0.14.1`). Merges that keep the current version only build.
 
 See [Contributing](CONTRIBUTING.md) and the [user guide](docs/USER_GUIDE.md) for more detail.
+Report security problems privately as described in [SECURITY.md](SECURITY.md).
 
 ## License and credits
 

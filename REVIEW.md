@@ -3,6 +3,19 @@
 How to review a change to Room AC Control, whether by a person, `/code-review` or
 `/security-review`. Read this file from `main`, not from the branch under review.
 
+## Focus
+
+- Correctness: does the change do what the PR says, including edge cases and
+  error paths?
+- Evidence: does **Checks** show the change was run, not only that unit tests
+  pass? Say so when it was not.
+- Tests: are new behaviours covered, preferably by a test that uses the feature
+  as a user would? Were any tests weakened, skipped or deleted, and is the
+  reason stated?
+- Secrets and privacy: no credentials, account data, device identifiers or
+  personal data in code, fixtures, logs or screenshots.
+- Scope: one focused change; `CHANGELOG.md` updated if users notice it.
+
 ## What failure means here
 
 Report these, in this order:
@@ -41,6 +54,11 @@ Report these, in this order:
   say "Nothing to fix" plainly.
 - Do not repeat a finding already raised on the PR, and flag the whole class of a
   bug, not only one line.
+
+## Review rounds
+
+If a pull request reaches a third round of review on the same problems, stop
+listing findings and recommend rethinking the approach instead.
 
 ## Skip
 

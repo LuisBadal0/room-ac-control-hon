@@ -1,61 +1,107 @@
-# Project workflow
+# Agent instructions
 
-Create a new branch before implementing each feature or fix:
+## Workflow
 
-- `feature/<descriptive-name>` for new features.
-- `fix/<descriptive-name>` for bug fixes.
+- Never commit to `main`. Branch from `main` as `feature/`, `fix/`, `chore/` or
+  `docs/` plus a lowercase, hyphenated name. Keep one focused change per branch.
+- Open a pull request using the template (Changes, Checks, Version). Merge only
+  when the owner asks; merges are squash merges.
+- Releases are batched. A PR that changes what users get adds a bullet under
+  **Unreleased** in `CHANGELOG.md` and keeps the version.
+- Release only when the owner asks: a release PR on `chore/release-x.y.z`,
+  titled `Release x.y.z (vx.y.z)`, bumps the four version files (below) and
+  renames **Unreleased** to `[x.y.z] - YYYY-MM-DD`, with a new, empty
+  **Unreleased** above it. Merging it builds; after the owner approves the
+  `release` environment run, CI signs the update manifests and publishes the
+  release, with the notes from `tools/release_notes.py` (checked by
+  `tests/test_version.py`).
+- Never commit secrets, account data or build output.
+- Keep credentials, account data, generated runtimes and local previews out of
+  Git. Keep real secrets outside the project folder. The deny rules in
+  `.claude/settings.json` stop Claude's file tools and simple shell reads
+  (`cat`, `head`, `tail`) of secret files, but a script or a search such as
+  `grep -r` can still open them, and Codex has no such rules.
 
-Use lowercase names with hyphens. Keep each branch focused on its change and
-do not implement changes directly on `main`. Publish changes on their branch
-and open a pull request for review; merge only when the user requests it.
+## Verification
 
-Install the developer checks with
-`.venv\Scripts\python.exe tools/install_dependencies.py --dev`. Before pushing, run
-`.venv\Scripts\python.exe -m ruff format src tests tools`,
-`.venv\Scripts\python.exe -m ruff check src tests tools` and
-`.venv\Scripts\python.exe -m mypy`; CI runs all three. CI also measures coverage
-over the unit tests and smoke checks together and fails below `fail_under` in
-`pyproject.toml` (see CONTRIBUTING.md for the local commands).
-`tests/test_pyhon_contract.py` checks the app against pyhOn with a public,
-anonymized archive in `tests/fixtures/pyhon/`; never add archives from a real account.
+- Before saying a change is done, use the `verify` skill
+  (`.claude/skills/verify/SKILL.md`): run the fast checks, then run the project
+  and use the change as a user would. The skill lists the order of the checks
+  and which smoke check matches each module. Report what you ran and what it
+  showed in the PR's **Checks** section, including what was not verified.
+- Never say a check passed without running it in this session and showing
+  its output.
+- For a bug, first reproduce it with a test that fails, then fix it and show
+  the same test passing.
+- Prefer tests that use the feature end to end. For code with clear rules
+  (parsing, encoding, money, migrations), add property tests.
+- Never skip a failing or flaky test, add sleeps, or retry until it passes. If
+  you cannot find the cause, say so.
+- A change never edits its own checks: do not change tests, CI, hooks or
+  `REVIEW.md` to make it pass. Changes to them get their own PR.
+- After three failed rounds of fixing the same problem, stop and ask the owner.
+- Reviews follow `REVIEW.md`, which says what a review looks for; run
+  `/code-review` before opening a pull request.
+- Hooks in `.claude/settings.json` (Claude Code) and `.codex/hooks.json`
+  (Codex) run the same scripts: `.claude/hooks/setup.sh` installs the dev
+  dependencies when a session starts, `.claude/hooks/ruff_after_edit.py` runs
+  ruff format then ruff check after each edit to a Python file in `src`,
+  `tests` or `tools`, and `.claude/hooks/run-checks.sh` runs ruff, mypy and
+  the unit tests before the agent stops, sending it back if they fail. Codex
+  asks to trust the hooks the first time (`/hooks`).
 
-Build with `tools/Build.ps1` (portable ZIP, then the MSI and Setup.exe via
-`tools/build_installers.py`, which needs the .NET SDK). Run tests with
-`.venv\Scripts\python.exe -m unittest discover -s tests -v`. Run the UI smoke checks with
-`.venv\Scripts\python.exe tests/run_smoke.py`. Save a picture of the offline
-preview with `.venv\Scripts\python.exe tools/preview_capture.py <file.png>`
-(`--screen login`, `--room 1`, `--theme dark`, `--language pt-PT`). The
-`.claude/skills/verify` skill lists the order of these checks and which smoke
-check matches each module; follow it before saying a change is done.
-Agent hooks run in Claude Code (`.claude/settings.json`) and Codex (`.codex/hooks.json`):
-`.claude/hooks/setup.sh` installs the dev dependencies when a session starts,
-`.claude/hooks/ruff_after_edit.py` runs ruff format, then ruff check, after every edit to
-a Python file in `src`, `tests` or `tools`, and `.claude/hooks/run-checks.sh` runs ruff,
-mypy and the unit tests before the agent stops, sending it back if they fail. Codex asks
-to trust the project's hooks the first time (`/hooks`). `REVIEW.md`
-says what a review looks for; run `/code-review` before opening a pull request. The app version
-lives in `pyproject.toml`, `src/room_ac_control/__init__.py`,
-`packaging/version_info.txt` and `README.md`; `tests/test_version.py` checks them.
-Releases are batched, and this overrides the global rule that every user-facing
-pull request bumps the version. A user-facing pull request adds a bullet under
-**Unreleased** in `CHANGELOG.md` and keeps the version. A separate release pull
-request (`chore/release-x.y.z`, titled `Release x.y.z (vx.y.z)`) bumps the version,
-choosing MAJOR, MINOR or PATCH from everything under **Unreleased**, and renames that
-section to `[x.y.z] - YYYY-MM-DD` with a new empty **Unreleased** above it. Release
-only when the user asks. CI publishes the section as the release notes
-(`tools/release_notes.py`, checked by `tests/test_version.py`), after the owner
-approves the `release` environment run. The update-signing key is a secret of
-that environment (required reviewer: the owner; `main` only), read only by the
-`sign` job, which can only read the repository; the `release` job publishes and
-never sees the key.
+## Project
+
+Room AC Control for hOn is a Windows desktop controller for air conditioners
+connected to hOn accounts, including supported Haier units: set the room
+temperature, switch modes, run comfort presets and keep the latest AC status
+on the computer. `Start Room AC Control.cmd` is the main launcher for source
+and portable versions; the application code and runtime artwork live in
+`src/room_ac_control/`, setup, launch and build scripts in `tools/`, the
+Windows bundle recipe, build requirements and WiX installer recipes in
+`packaging/`, offline regression and Windows UI checks in `tests/`, and the
+user guide, preview and asset provenance in `docs/`. `runtime/RoomACControl/`,
+`releases/` and `.venv/` are generated or local and stay out of Git.
+
+## Commands
+
+| Task  | Command |
+|-------|---------|
+| Setup | `.\tools\Setup.ps1`, then `.venv\Scripts\python.exe tools/install_dependencies.py --dev` |
+| Run   | `.venv\Scripts\python.exe -m room_ac_control --preview dashboard` |
+| Test  | `.venv\Scripts\python.exe -m ruff format src tests tools`, `.venv\Scripts\python.exe -m ruff check src tests tools`, `.venv\Scripts\python.exe -m mypy`, `.venv\Scripts\python.exe -m unittest discover -s tests -v`, `.venv\Scripts\python.exe tests/run_smoke.py` |
+| Build | `tools/Build.ps1` |
+
+Save a picture of the offline preview with
+`.venv\Scripts\python.exe tools/preview_capture.py <file.png>` (`--screen login`,
+`--room 1`, `--theme dark`, `--language pt-PT`).
+
+CI measures coverage over the unit tests and smoke checks together and fails
+below `fail_under` in `pyproject.toml` (see CONTRIBUTING.md for the local
+commands). To measure it locally, run both suites under coverage and combine
+them: `.venv\Scripts\python.exe -m coverage run -m unittest discover -s tests`,
+`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`, `coverage combine`
+and `coverage report`.
 
 Update a locked Python dependency with
-`.venv\Scripts\python.exe tools/update_lock.py <name>==<version>` (it refuses
-releases newer than 14 days); `tests/test_dependency_pins.py` checks that
-`requirements.txt` matches `requirements.lock`.
+`.venv\Scripts\python.exe tools/update_lock.py <name>==<version>`;
+`tests/test_dependency_pins.py` checks that `requirements.txt` matches
+`requirements.lock`.
 
-Keep credentials, account data, generated runtimes and local previews out of Git. Keep real
-credentials outside the project folder too: `.claude/settings.json` stops Claude's file
-tools and simple shell reads (`cat`, `head`, `tail`) of secret files, but a script or a
-search can still open them, and Codex has no such rules.
-Verify AC controls with offline fixtures; do not send real AC commands in tests.
+## Version files
+
+`pyproject.toml`, `src/room_ac_control/__init__.py`,
+`packaging/version_info.txt` and `README.md`; `tests/test_version.py` checks
+them.
+
+## Project rules
+
+- `tests/test_pyhon_contract.py` checks the app against pyhOn with a public,
+  anonymized archive in `tests/fixtures/pyhon/`; never add archives from a real
+  account.
+- Verify AC controls with offline fixtures; do not send real AC commands in
+  tests.
+- The update-signing key is a secret of the `release` environment (required
+  reviewer: the owner; `main` only), read only by the `sign` job, which can
+  only read the repository; the `release` job publishes and never sees the key.
+- `tools/update_lock.py` refuses releases newer than 14 days.

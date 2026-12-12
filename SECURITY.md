@@ -148,3 +148,7 @@ the application or signing out. Timer status and returned command payloads
 stay in process memory and are excluded from diagnostics. Use **Stop** to
 cancel a saved timer. The PC does not run a local timer scheduler. See the
 [user guide](docs/USER_GUIDE.md).
+
+## Supported versions
+
+Only the latest release receives security fixes.
