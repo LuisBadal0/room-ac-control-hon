@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory() as directory:
     app.memory.use_account("sample@example.test")
     submissions[-1][0]([demo_device()])
     assert app.storage.credentials() is not None
+    app.storage.save_credentials("sample@example.test", "fake-desktop-test-password", "session-fixture")
     app.close()
 
     root = tk.Tk()
@@ -60,7 +61,15 @@ with tempfile.TemporaryDirectory() as directory:
     reopened = App(root, demo=True, state=SecureState(path), enable_tray=False, language="en")
     submissions = []
     reopened.worker.submit = submit
+    connect, continued = reopened.worker.controller.connect, []
+
+    def recorded(email, password, session_id=""):
+        continued.append(session_id)
+        return connect(email, password, session_id)
+
+    reopened.worker.controller.connect = recorded
     reopened.auto_sign_in()
+    assert continued == ["session-fixture"]  # The saved account continues its hOn session.
     assert submissions[-1][1] == "login"
     assert reopened.password.get() == ""
     assert reopened.busy
@@ -130,6 +139,7 @@ with tempfile.TemporaryDirectory() as directory:
     tray = reopened.tray
     reopened.sign_in("sample@example.test", "fake-desktop-test-password")
     assert reopened.login_view.animation.active
+    assert continued[-1] == ""  # A typed password starts a new one.
     reopened.close()
     assert reopened.login_view.animation.closed
     assert reopened.login_view.animation.job is None

@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import threading
+import time
 from ctypes import wintypes
 from pathlib import Path
 from typing import Any
@@ -121,6 +122,12 @@ class SecureState:
             if login.get("email") and login.get("password"):
                 return login["email"], login["password"]
         return None
+
+    def session_id(self):
+        """The hOn session to continue with the saved account, or "" to sign in again."""
+        with self.lock:
+            value = self.data.get("login", {}).get("session")
+            return value if isinstance(value, str) else ""
 
     def save_preference(self, key, value):
         """Save one setting; if Windows cannot write it, the previous one stays."""
@@ -264,11 +271,32 @@ class SecureState:
             self.dirty = True
             self.write()
 
-    def save_credentials(self, email, password):
+    def save_credentials(self, email, password, session_id=""):
         with self.lock:
             self.data["login"] = {"email": email, "password": password}
+            if session_id:
+                self.data["login"]["session"] = session_id
             self.dirty = True
             self.write()
+
+    def save_session(self, email, session_id):
+        """Replace the saved account's hOn session; nothing is saved for another account."""
+        with self.lock:
+            login = self.data.get("login")
+            if login and login.get("email") == email:
+                login["session"] = session_id
+                self.dirty = True
+                self.write()
+
+    def sign_in_pause(self):
+        """Seconds left of the pause hOn asked for before another sign-in."""
+        with self.lock:
+            until = self.data.get("sign_in_pause", 0)
+            valid = isinstance(until, int | float) and not isinstance(until, bool)
+            return max(0, until - time.time()) if valid else 0
+
+    def save_sign_in_pause(self, seconds):
+        self.save_preference("sign_in_pause", time.time() + seconds)
 
     def forget_credentials(self):
         with self.lock:

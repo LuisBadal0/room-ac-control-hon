@@ -42,7 +42,7 @@ class SessionMixin:
             persistence_error = False
             try:
                 if self.remember_account.get():
-                    self.storage.save_credentials(email, password)
+                    self.storage.save_credentials(email, password, self.worker.controller.session_id)
                 else:
                     self.storage.forget_credentials()
             except OSError as error:
@@ -57,7 +57,9 @@ class SessionMixin:
             self.set_busy(False)
             self.status.set(("Automatic sign-in failed. " if automatic else "") + error)
 
-        self.worker.submit(self.worker.controller.connect(email, password), done, "login", on_error=failed)
+        # Only the saved account continues its session; a typed password always signs in.
+        session_id = self.storage.session_id() if automatic else ""
+        self.worker.submit(self.worker.controller.connect(email, password, session_id), done, "login", on_error=failed)
 
     def connected(self, devices):
         self.login_view.set_loading(False)

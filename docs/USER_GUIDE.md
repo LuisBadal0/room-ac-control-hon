@@ -2,7 +2,9 @@
 
 Launch from the **Room AC Control** shortcut that the installer adds to the Start menu (and to the desktop, if you left that ticked), or with **Start Room AC Control.cmd** in the portable folder. Sign in using the hOn email/password account that already controls the AC on your phone. Turn on the **Remember me on this computer** switch, below the password, for encrypted automatic sign-in after the first successful login. If sign-in fails, the reason appears inside the sign-in card.
 
-Remember me is off by default. Enabling it saves your actual email and password using Windows encryption; other programs running as your Windows user can decrypt them. Existing remembered accounts retain their previous choice. Your password is passed to pyhOn for authentication.
+Remember me is off by default. Enabling it saves your actual email and password using Windows encryption; other programs running as your Windows user can decrypt them. Existing remembered accounts retain their previous choice. Your password is passed to pyhOn for authentication; if that sign-in fails, the app signs in the way the current hOn app does.
+
+If hOn says it is limiting sign-ins, wait 15 minutes before trying again. If hOn refuses a password that you know is correct, sign in once in the hOn phone app, which may ask you to change it.
 
 During manual or automatic sign-in, a rotating loading ring appears while your account connects and AC settings load. The form returns if sign-in fails, so you can retry. Closing the application stops the animation.
 

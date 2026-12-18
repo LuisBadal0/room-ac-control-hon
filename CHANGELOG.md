@@ -10,6 +10,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Fixed
+
+- Signing in no longer depends only on hOn's older sign-in, which other hOn projects report listing no appliances since June 2026. When it fails or lists nothing, Room AC Control now uses the sign-in of the current hOn app by itself. That sign-in sends your password once and then renews the session, because hOn is known to limit accounts that sign in again and again.
+
 ## [0.14.1] - 2026-12-10
 
 ### Fixed

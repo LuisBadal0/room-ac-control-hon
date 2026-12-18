@@ -1,6 +1,8 @@
 """Cloud adapter; account persistence is handled by Windows-encrypted storage."""
 
 import asyncio
+import hashlib
+import json
 import time
 from contextlib import suppress
 from datetime import UTC, datetime
@@ -80,6 +82,9 @@ class Controller:
         self.active_functions = {}
         self.pending_changes = {}
         self.cloud_timers = None
+        self.sign_in_limits = None  # How often hOn's current sign-in may use the password.
+        # The account, as a hash, and id of the last session a password started in this run.
+        self.started_session: tuple[bytes, str] = (b"", "")
         # Outside weather per AC: when it was loaded, when to load it next, and its values.
         self.weather_cache: dict[str, dict] = {}
         # Energy use per AC: when it was loaded, and its values.
@@ -191,21 +196,77 @@ class Controller:
         device = self.devices[device_id]
         return runs_from_history(await self.api.load_command_history(device))
 
-    async def connect(self, email, password):
+    @property
+    def session_id(self):
+        """hOn's id for this session, to continue it next time; "" with the older sign-in."""
+        return getattr(self.api.auth, "session_id", "") if self.api is not None else ""
+
+    async def sign_in(self, email, password, session_id=""):
+        """Sign in; the API to use and the account's appliances.
+
+        A session hOn already gave this account is continued. Otherwise pyhOn's sign-in,
+        hOn's older one, goes first; when it fails, or hOn lists nothing for it, hOn's
+        current sign-in is used, once."""
+        from pyhon.connection.api import HonAPI
+        from pyhon.exceptions import HonAuthenticationError
+
+        from .cloud_login import CloudAPI, SignInLimits
+        from .diagnostics import diagnostics
+
+        if self.sign_in_limits is None:
+            self.sign_in_limits = SignInLimits(
+                paused=self.memory.sign_in_pause() if self.memory else 0,
+                on_pause=self.memory.save_sign_in_pause if self.memory else None,
+            )
+        limits = self.sign_in_limits
+        limits.check()  # A pause hOn asked for holds for both sign-ins.
+        account = hashlib.sha256(json.dumps([email, password]).encode()).digest()
+
+        def started(new_id):
+            # Kept at once: if a later step fails, trying again must not need the password.
+            self.started_session = (account, new_id)
+            if self.memory:
+                self.memory.save_session(email, new_id)
+
+        async def current(known_id):
+            api = await CloudAPI(email, password, self.session, limits, known_id, started).create()
+            return api, await api.load_appliances()
+
+        if not session_id and self.started_session[0] == account:
+            session_id = self.started_session[1]
+        failure = None
+        if session_id:
+            try:
+                return await current(session_id)
+            except (ControlError, HonAuthenticationError):
+                raise
+            except Exception as error:  # Unreachable or changed; the older one may still work.
+                failure = error
+        try:
+            api = await HonAPI(email, password, session=self.session).create()
+            if appliances := await api.load_appliances():
+                return api, appliances
+            diagnostics.record("older_sign_in_failed")
+        except Exception as error:  # Any failure: its sign-in reads web pages that can change.
+            diagnostics.record("older_sign_in_failed", error)
+        if failure is not None:
+            raise failure
+        return await current("")
+
+    async def connect(self, email, password, session_id=""):
         # pyhOn and aiohttp are only needed once someone signs in, and loading them
         # costs a few megabytes; reading them here keeps the sign-in screen light.
         import aiohttp
         from pyhon.appliance import HonAppliance
-        from pyhon.connection.api import HonAPI
 
         await self.close()
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35))
         try:
-            self.api = await HonAPI(email, password, session=self.session).create()
+            self.api, appliances = await self.sign_in(email, password, session_id)
             from .cloud_timers import CloudTimers
 
             self.cloud_timers = CloudTimers(self.api._hon)
-            for info in await self.api.load_appliances():
+            for info in appliances:
                 if info.get("applianceTypeName") != "AC":
                     continue
                 zones = int(info.get("zone") or 0)
