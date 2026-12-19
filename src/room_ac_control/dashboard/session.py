@@ -37,27 +37,42 @@ class SessionMixin:
         self.set_busy(True)
         self.login_view.set_loading(True, automatic)
         self.status.set("Signing in with your saved account…" if automatic else "Connecting to the cloud service…")
+        current_first = self.current_sign_in
 
         def done(devices):
             persistence_error = False
+            used = self.worker.controller.session_id
             try:
                 if self.remember_account.get():
-                    self.storage.save_credentials(email, password)
+                    # After the older sign-in, the session saved for this account stays for the new one.
+                    same = self.storage.credentials() == (email, password)
+                    self.storage.save_credentials(email, password, used or (self.storage.session_id() if same else ""))
                 else:
                     self.storage.forget_credentials()
             except OSError as error:
                 diagnostics.record("credential_save_failed", error)
                 persistence_error = True
+            notice = self.update_notice  # Shown by connected(), and more important than the one below.
             self.connected(devices)
+            self.root.update_idletasks()  # Messages only show once the dashboard itself does.
             if persistence_error:
                 self.status.set("Connected, but Windows could not save the encrypted sign-in.")
+            elif bool(used) != current_first and not notice:
+                self.status.set(
+                    "Connected with hOn's new sign-in, because the older one failed."
+                    if used
+                    else "Connected with hOn's older sign-in, because the new one could not be reached."
+                )
 
         def failed(error):
             self.login_view.set_loading(False)
             self.set_busy(False)
             self.status.set(("Automatic sign-in failed. " if automatic else "") + error)
 
-        self.worker.submit(self.worker.controller.connect(email, password), done, "login", on_error=failed)
+        # Only the saved account continues its session; a typed password always signs in.
+        session_id = self.storage.session_id() if automatic else ""
+        connecting = self.worker.controller.connect(email, password, session_id, current_first)
+        self.worker.submit(connecting, done, "login", on_error=failed)
 
     def connected(self, devices):
         self.login_view.set_loading(False)

@@ -165,6 +165,10 @@ class ControlError(Exception):
     """Safe, user-facing message with no account information."""
 
 
+class SessionError(ControlError):
+    """hOn's session stopped the request. It can follow a change that was already sent."""
+
+
 def code(value):
     try:
         return str(int(float(value)))

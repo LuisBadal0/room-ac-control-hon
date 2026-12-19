@@ -65,6 +65,22 @@ class ProgramMemory:
             diagnostics.record("state_save_failed", error)
             self.save_error = True
 
+    def save_session(self, email, session_id):
+        """Keep the hOn session a password started, if this account is remembered."""
+        try:
+            self.state.save_session(email, session_id)
+        except OSError as error:
+            diagnostics.record("credential_save_failed", error)
+
+    def sign_in_pause(self):
+        return self.state.sign_in_pause()
+
+    def save_sign_in_pause(self, seconds):
+        try:
+            self.state.save_sign_in_pause(seconds)
+        except OSError as error:
+            diagnostics.record("state_save_failed", error)
+
     def record_reading(self, snapshot):
         """Keep the room temperature for the history chart, at most every ten minutes."""
         if self.history is None:
