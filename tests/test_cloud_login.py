@@ -165,7 +165,8 @@ class SessionTests(FakeHonCase):
         self.assertEqual(
             (self.hon.count("/authorize"), self.hon.count("/token"), self.hon.count("/refresh")), (1, 1, 0)
         )
-        self.assertEqual((api.auth.id_token, api.auth.session_id), ("id-1", "session-1"))
+        self.assertEqual(api.auth.id_token, self.hon.newest)
+        self.assertEqual([api.auth.session_id], list(self.hon.sessions))
 
     async def test_an_expired_token_is_renewed_without_the_password(self):
         api = await self.api()
