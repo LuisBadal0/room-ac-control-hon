@@ -4,6 +4,8 @@ Launch from the **Room AC Control** shortcut that the installer adds to the Star
 
 Remember me is off by default. Enabling it saves your actual email and password using Windows encryption; other programs running as your Windows user can decrypt them. Existing remembered accounts retain their previous choice. Your password is passed to pyhOn for authentication; if that sign-in fails, the app signs in the way the current hOn app does.
 
+To choose the sign-in yourself, open **Settings › Sign-in**, also available before you sign in. With **Use hOn's new sign-in** off, the app tries hOn's older sign-in first; turn it on to go straight to the one the current hOn app uses. The choice is saved, also after signing out, and applies the next time you sign in or start the app; it does not interrupt the current connection. The app never changes it: if the older sign-in fails, it connects with the new one and tells you, and tries the older one first again at the next start. With the new one on, the older one is only tried if the new one cannot be reached.
+
 If hOn says it is limiting sign-ins, wait 15 minutes before trying again. If hOn refuses a password that you know is correct, sign in once in the hOn phone app, which may ask you to change it.
 
 During manual or automatic sign-in, a rotating loading ring appears while your account connects and AC settings load. The form returns if sign-in fails, so you can retry. Closing the application stops the animation.

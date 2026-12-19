@@ -201,12 +201,13 @@ class Controller:
         """hOn's id for this session, to continue it next time; "" with the older sign-in."""
         return getattr(self.api.auth, "session_id", "") if self.api is not None else ""
 
-    async def sign_in(self, email, password, session_id=""):
+    async def sign_in(self, email, password, session_id="", current_first=False):
         """Sign in; the API to use and the account's appliances.
 
-        A session hOn already gave this account is continued. Otherwise pyhOn's sign-in,
-        hOn's older one, goes first; when it fails, or hOn lists nothing for it, hOn's
-        current sign-in is used, once."""
+        pyhOn's sign-in, hOn's older one, goes first unless current_first is set. When it
+        fails, or hOn lists nothing for it, hOn's current sign-in is used, once. With
+        current_first, the older one is only tried when the current one cannot be reached.
+        The current sign-in continues a session hOn already gave this account."""
         from pyhon.connection.api import HonAPI
         from pyhon.exceptions import HonAuthenticationError
 
@@ -235,12 +236,13 @@ class Controller:
         if not session_id and self.started_session[0] == account:
             session_id = self.started_session[1]
         failure = None
-        if session_id:
+        if current_first:
             try:
                 return await current(session_id)
             except (ControlError, HonAuthenticationError):
                 raise
             except Exception as error:  # Unreachable or changed; the older one may still work.
+                diagnostics.record("new_sign_in_failed", error)
                 failure = error
         try:
             api = await HonAPI(email, password, session=self.session).create()
@@ -251,9 +253,9 @@ class Controller:
             diagnostics.record("older_sign_in_failed", error)
         if failure is not None:
             raise failure
-        return await current("")
+        return await current(session_id)
 
-    async def connect(self, email, password, session_id=""):
+    async def connect(self, email, password, session_id="", current_first=False):
         # pyhOn and aiohttp are only needed once someone signs in, and loading them
         # costs a few megabytes; reading them here keeps the sign-in screen light.
         import aiohttp
@@ -262,7 +264,7 @@ class Controller:
         await self.close()
         self.session = aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=35))
         try:
-            self.api, appliances = await self.sign_in(email, password, session_id)
+            self.api, appliances = await self.sign_in(email, password, session_id, current_first)
             from .cloud_timers import CloudTimers
 
             self.cloud_timers = CloudTimers(self.api._hon)

@@ -10,9 +10,13 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Added
+
+- **Settings › Sign-in** chooses between hOn's older sign-in and the one the current hOn app uses. The choice is saved and applies the next time you sign in or start the app.
+
 ### Fixed
 
-- Signing in no longer depends only on hOn's older sign-in, which other hOn projects report listing no appliances since June 2026. When it fails or lists nothing, Room AC Control now uses the sign-in of the current hOn app by itself. That sign-in sends your password once and then renews the session, because hOn is known to limit accounts that sign in again and again.
+- Signing in no longer depends only on hOn's older sign-in, which other hOn projects report listing no appliances since June 2026. When it fails or lists nothing, Room AC Control now uses the sign-in of the current hOn app by itself. That sign-in sends your password once and then continues the session, also after a restart if you use Remember me, because hOn is known to limit accounts that sign in again and again.
 
 ## [0.14.1] - 2026-12-10
 

@@ -187,6 +187,17 @@ class SecureState:
             raise ValueError("Unsupported notification preference")
         self.save_preference("notifications", value)
 
+    def current_sign_in(self):
+        """Whether to sign in the way the current hOn app does first (off unless turned on)."""
+        with self.lock:
+            value = self.data.get("current_sign_in", False)
+            return value if isinstance(value, bool) else False
+
+    def save_current_sign_in(self, value):
+        if not isinstance(value, bool):
+            raise ValueError("Unsupported sign-in preference")
+        self.save_preference("current_sign_in", value)
+
     def top_presets(self, account, device):
         """The presets chosen to show first for one AC, or None if none were ever chosen."""
         with self.lock:

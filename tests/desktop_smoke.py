@@ -54,6 +54,39 @@ with tempfile.TemporaryDirectory() as directory:
     submissions[-1][0]([demo_device()])
     assert app.storage.credentials() is not None
     app.storage.save_credentials("sample@example.test", "fake-desktop-test-password", "session-fixture")
+    # The app says when it connected with the other sign-in than the chosen one, and the saved
+    # session outlives a start with the older one. The message shows as the dashboard opens.
+    root.deiconify()
+    root.update()
+    for chosen, session, notice in (
+        (False, "session-fixture", "because the older one failed"),
+        (True, "session-fixture", ""),
+        (True, "", "because the new one could not be reached"),
+        (False, "", ""),
+    ):
+        app.current_sign_in = chosen
+        app.toast.hide()
+        app.panel.pack_forget()
+        root.update()
+        app.worker.controller.api = type("Api", (), {"auth": type("Auth", (), {"session_id": session})})
+        app.sign_in("sample@example.test", "fake-desktop-test-password")
+        submissions[-1][0]([demo_device()])
+        assert notice in app.status.get() and bool(notice) == ("because" in app.status.get()), app.status.get()
+        root.update()
+        assert bool(app.toast.label.winfo_ismapped()) == bool(notice), (chosen, session)
+        assert app.storage.session_id() == "session-fixture"
+    root.withdraw()
+    app.worker.controller.api = None
+    app.current_sign_in = app.storage.current_sign_in()
+    # Settings › Sign-in chooses the new one for the next start.
+    app.open_settings()
+    root.update()
+    panel = app.settings_panel
+    assert "Use hOn's new sign-in" in panel.texts(), panel.texts()
+    box = next(box for box, action in panel.regions if action == panel.toggle_sign_in)
+    panel.click(type("Click", (), {"x": (box[0] + box[2]) / 2, "y": (box[1] + box[3]) / 2})())
+    assert app.current_sign_in is True and app.storage.current_sign_in() is True
+    panel.close()
     app.close()
 
     root = tk.Tk()
@@ -63,13 +96,14 @@ with tempfile.TemporaryDirectory() as directory:
     reopened.worker.submit = submit
     connect, continued = reopened.worker.controller.connect, []
 
-    def recorded(email, password, session_id=""):
-        continued.append(session_id)
-        return connect(email, password, session_id)
+    def recorded(email, password, session_id="", current_first=False):
+        continued.append((session_id, current_first))
+        return connect(email, password, session_id, current_first)
 
     reopened.worker.controller.connect = recorded
     reopened.auto_sign_in()
-    assert continued == ["session-fixture"]  # The saved account continues its hOn session.
+    # The saved account continues its hOn session, with the sign-in chosen before the restart.
+    assert continued == [("session-fixture", True)]
     assert submissions[-1][1] == "login"
     assert reopened.password.get() == ""
     assert reopened.busy
@@ -139,7 +173,7 @@ with tempfile.TemporaryDirectory() as directory:
     tray = reopened.tray
     reopened.sign_in("sample@example.test", "fake-desktop-test-password")
     assert reopened.login_view.animation.active
-    assert continued[-1] == ""  # A typed password starts a new one.
+    assert continued[-1] == ("", True)  # A typed password starts a new one, the same way.
     reopened.close()
     assert reopened.login_view.animation.closed
     assert reopened.login_view.animation.job is None

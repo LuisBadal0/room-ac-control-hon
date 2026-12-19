@@ -29,6 +29,7 @@ from .ac_model import ControlError, SessionError
 LIMITED = "hOn is limiting sign-ins right now. Wait 15 minutes before trying again."
 CODE_NEEDED = "hOn asks for a one-time code to sign in to this account, which Room AC Control cannot enter."
 ENDED = "hOn ended this session. The app tries again within an hour, or sign out and sign in again."
+REFUSED = "hOn did not accept this request. Wait for the next status update, then try again."
 NO_LIST = "hOn could not list your ACs right now. Try again in a few minutes."
 
 
@@ -131,14 +132,14 @@ class CloudSession:
             fresh = current is not None and self._limits.clock() - self._obtained < self.FRESH
             if fresh and not self._unproven:
                 # hOn refuses this request, not the tokens: signing in again would not help.
-                raise HonAuthenticationError("hOn refused a new token")
+                raise SessionError(REFUSED)
             if not fresh and self.session_id:
                 if renewed := await self._renew(retry=current is not None):
                     return self._keep(renewed, unproven=True)
             if self._paths and path not in self._paths:
                 # hOn may refuse this address whatever the tokens. The next request to one
                 # that has worked shows whether the session itself is over.
-                raise HonAuthenticationError("hOn refused the request")
+                raise SessionError(REFUSED)
             # The old tokens stay until new ones arrive: hOn may refuse one kind of request
             # and still accept the others.
             if self._refusal:
@@ -254,7 +255,7 @@ class CloudConnection(HonConnectionHandler):
                     await response.json()  # Anything else is an error the caller does not expect.
                     yield response
                     return
-        raise HonAuthenticationError("hOn refused the request")
+        raise SessionError(REFUSED)
 
 
 class CloudAPI(HonAPI):

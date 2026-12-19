@@ -38,7 +38,7 @@ Keep the `runtime/` folder next to the launcher: it contains the application, Py
 - Energy use, from the same hOn statistics as hOn's **Energy consumption** panel: this week's, month's and year's kWh with a bar per day or month, under **Energy** in the same sheet. ACs that do not measure their consumption show that hOn has no data.
 - Banners for AC errors (with the reported code), defrosting and filter-cleaning reminders.
 - Light and dark modes. **Appearance** follows the Windows app mode by default, or stays on Light or Dark; the choice is saved.
-- One **Settings** button in the window header for Appearance, Language, Updates and Sign out.
+- One **Settings** button in the window header for Appearance, Language, Notifications, Sign-in, Updates and Sign out.
 - The Manrope typeface, bundled with the app.
 - A room card showing the selected AC, with a chooser for multiple units.
 - Auto, Cool, Dry, Heat and Fan modes when supported by your AC. Cool Night and Heat Night use the unit's Sleep feature.
@@ -69,7 +69,7 @@ Windows 10/11 x64, an hOn email/password account, and internet access on both th
 
 Social-provider login is not supported. Features available only on a physical remote or absent from the cloud service's API cannot be exposed here. Cloud/network delays can affect when reported changes appear. Confirm refreshed status after a command timeout before retrying.
 
-Remember me is off by default for new sign-ins. Enabling it saves your actual hOn email and password, encrypted with Windows DPAPI in `%LOCALAPPDATA%\RoomACControl\state.dpapi`. Programs running as your Windows user can decrypt them. Existing remembered accounts keep automatic sign-in; Sign out removes saved credentials. Your password is passed to the third-party pyhOn authentication library; session tokens stay in memory. If hOn's older sign-in fails, the app uses the current one itself and Remember me also saves that session's id, encrypted. No telemetry, local web server or router port forwarding is used. See [Security and privacy](SECURITY.md).
+Remember me is off by default for new sign-ins. Enabling it saves your actual hOn email and password, encrypted with Windows DPAPI in `%LOCALAPPDATA%\RoomACControl\state.dpapi`. Programs running as your Windows user can decrypt them. Existing remembered accounts keep automatic sign-in; Sign out removes saved credentials. Your password is passed to the third-party pyhOn authentication library; session tokens stay in memory. If hOn's older sign-in fails, or you choose the new one in **Settings › Sign-in**, the app uses the sign-in of the current hOn app and Remember me also saves that session's id, encrypted. No telemetry, local web server or router port forwarding is used. See [Security and privacy](SECURITY.md).
 
 ## Project layout
 

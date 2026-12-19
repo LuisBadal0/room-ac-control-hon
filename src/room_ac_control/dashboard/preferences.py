@@ -91,6 +91,14 @@ class PreferencesMixin:
         except OSError:
             self.status.set("Notification setting changed for this session, but the preference could not be saved.")
 
+    def set_current_sign_in(self, value):
+        """Choose hOn's current or older sign-in for the next time the app signs in."""
+        self.current_sign_in = bool(value)
+        try:
+            self.storage.save_current_sign_in(bool(value))
+        except OSError:
+            self.status.set("Sign-in setting changed for this session, but the preference could not be saved.")
+
     def set_auto_update(self, value):
         self.updater.enabled = bool(value)
         try:
