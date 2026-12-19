@@ -2,7 +2,7 @@
 
 import time
 
-from ..worker import UNKNOWN_OUTCOME
+from ..worker import SIGN_IN_FAILED, UNKNOWN_OUTCOME
 
 
 class StatusMixin:
@@ -85,6 +85,8 @@ class StatusMixin:
             self.auto_inflight = False
             self.auto_failures += 1
             self.connection.set("Status unavailable · Retrying automatically")
+            if error == SIGN_IN_FAILED:
+                self.status.set(error)  # Retrying does not solve a refused password.
             self.schedule_auto(min(60000, 15000 * 2 ** min(self.auto_failures, 2)))
 
         self.worker.submit(self.worker.controller.refresh(device_id), done, "auto-refresh", on_error=failed)

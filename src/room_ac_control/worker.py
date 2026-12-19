@@ -4,6 +4,7 @@ import asyncio
 import queue
 import threading
 
+from .ac_model import SessionError
 from .controller import ControlError, Controller
 from .diagnostics import diagnostics, quiet_library_logs
 
@@ -15,6 +16,9 @@ TIMEOUT = 90
 TIMEOUTS = {"login": 180}
 # Seconds an operation may wait for the ones before it to finish.
 QUEUE_TIMEOUT = 120
+SIGN_IN_FAILED = (
+    "Cloud sign-in failed. Check your email and password. Social sign-in may require an hOn email/password account."
+)
 BUSY = "An earlier cloud request is still running. Nothing was sent. Try again in a moment."
 
 # Third-party authentication errors can include token-bearing URLs. Do not log them.
@@ -81,14 +85,15 @@ class Worker:
                     if isinstance(error, ControlError):
                         text = str(error)
                     elif isinstance(error, (HonAuthenticationError, NoAuthenticationException)):
-                        text = "Cloud sign-in failed. Check your email and password. Social sign-in may require an hOn email/password account."
+                        text = SIGN_IN_FAILED
                     elif operation == "login" and isinstance(error, TimeoutError):
                         text = "Signing in took too long. Check internet access and try again."
                     elif isinstance(error, (ClientError, TimeoutError, OSError)):
                         text = "Could not reach the cloud service. Check internet access and try again."
                     else:
                         text = f"The cloud service returned an unexpected response ({type(error).__name__}). The community integration may need updating."
-                    if operation in {"command", "timer", "schedule"} and not isinstance(error, ControlError):
+                    unsent = isinstance(error, ControlError) and not isinstance(error, SessionError)
+                    if operation in {"command", "timer", "schedule"} and not unsent:
                         text += UNKNOWN_OUTCOME
                     # Without an error handler the callback is None and the app shows the message.
                     self.results.put((on_error, None, text, operation))

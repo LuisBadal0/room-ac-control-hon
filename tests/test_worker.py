@@ -11,6 +11,7 @@ import aiohttp
 from pyhon.exceptions import HonAuthenticationError
 
 from room_ac_control import worker as worker_module
+from room_ac_control.ac_model import SessionError
 from room_ac_control.controller import ControlError
 from room_ac_control.worker import BUSY, Worker, degrees
 
@@ -73,6 +74,8 @@ class WorkerTests(unittest.TestCase):
             self.assertIn("outcome is unknown", self.result(fails(TimeoutError()), operation)[2])
             # The app refused the request itself, so nothing was sent.
             self.assertNotIn("outcome is unknown", self.result(fails(ControlError("Refused.")), operation)[2])
+            # The session can end while reading back a change that hOn already has.
+            self.assertIn("outcome is unknown", self.result(fails(SessionError("Ended.")), operation)[2])
         self.assertNotIn("outcome is unknown", self.result(fails(TimeoutError()), "refresh")[2])
 
     def test_a_worker_that_never_ran_closes_without_waiting(self):
