@@ -162,6 +162,14 @@ publishes. CI turns the section into the GitHub release notes
 The build fails if the current version has no dated section with at least one
 bullet.
 
+Only the push to `main` that changes the version publishes it: pull requests
+merged while a release waits for approval, or after its run failed, only build.
+If the release run fails, re-run it. If it can no longer be re-run, or needs a
+fix merged first, run **Windows build** by hand on `main` (Actions → Run
+workflow). That publishes `main` as it is then, if the current version has no
+release yet and after the same approval, so check first that the version's notes
+still describe it.
+
 For a local build run `tools/Build.ps1` and inspect the app, the runtime
 self-test report, the ZIP and, when the .NET SDK is installed, the MSI and
 Setup.exe from `tools/build_installers.py`. Test an installer with

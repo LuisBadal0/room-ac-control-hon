@@ -1,7 +1,8 @@
-"""Offline checks for how the release workflow keeps and uses the update-signing key.
+"""Offline checks for when the release workflow publishes, and how it keeps and uses the
+update-signing key.
 
-Nothing here signs, publishes or reads a real key: the shell parts of the signing step run
-under bash with a stand-in for openssl and a fake key."""
+Nothing here signs, publishes, calls GitHub or reads a real key: the shell parts of the
+steps run under bash with stand-ins for gh and openssl, and a fake key."""
 
 import hashlib
 import os
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import tomllib
 import unittest
 from pathlib import Path
 
@@ -69,7 +71,9 @@ class SigningJobTests(unittest.TestCase):
 
 
 @unittest.skipUnless(bash(), "Needs bash, as the release runner has")
-class SigningScriptTests(unittest.TestCase):
+class ScriptTestCase(unittest.TestCase):
+    """Runs a step's shell script in a temporary folder."""
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -85,6 +89,102 @@ class SigningScriptTests(unittest.TestCase):
             timeout=60,
         )
 
+
+class DecideTests(ScriptTestCase):
+    """Which runs on main ask to publish a release."""
+
+    # `gh release view` finds only $RELEASED. `gh api` answers with previous.toml, or as gh
+    # does on an error: the response's JSON on stdout, a message on stderr, and exit code 1.
+    GH = """gh() {
+      echo "$*" >> "$RUNNER_TEMP/gh-calls"
+      case "$1" in
+        release) [ "$2 $3" = "view $RELEASED" ] ;;
+        api)
+          [ -f "$RUNNER_TEMP/previous.toml" ] && cat "$RUNNER_TEMP/previous.toml" && return
+          echo '{"message": "Not Found", "status": "404"}'
+          echo "gh: Not Found (HTTP 404)" >&2
+          return 1 ;;
+        *) echo "Unexpected gh $*" >&2; return 1 ;;
+      esac
+    }
+    """
+
+    def decide(self, version="1.2.0", previous=None, released="", event="push"):
+        """The step's outputs and its log, for a run that built `version`."""
+        release = self.root / "release"
+        release.mkdir()
+        (release / f"Room-AC-Control-for-hOn-{version}-Windows-x64.zip").touch()
+        if previous is not None:
+            (self.root / "previous.toml").write_text(previous, encoding="utf-8", newline="\n")
+        output = self.root / "output"
+        result = self.run_script(
+            textwrap.dedent(self.GH) + step_script("decide", "Decide whether to publish"),
+            GITHUB_OUTPUT=output.as_posix(),
+            GH_REPO="owner/repo",
+            RELEASED=released,
+            EVENT=event,
+            BEFORE="0123abc" if event == "push" else "",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return dict(line.split("=", 1) for line in output.read_text().splitlines()), result.stdout
+
+    def gh_calls(self):
+        return (self.root / "gh-calls").read_text().splitlines()
+
+    @staticmethod
+    def project(version):
+        return f'[project]\nname = "app"\nversion = "{version}"\n\n[tool.other]\nversion = "9.9.9"\n'
+
+    def test_a_push_that_changes_the_version_publishes_it(self):
+        outputs, log = self.decide(previous=self.project("1.1.0"))
+        self.assertEqual(outputs, {"publish": "true", "tag": "v1.2.0"})
+        self.assertNotIn("::warning::", log)
+        asked = [call for call in self.gh_calls() if call.startswith("api ")]
+        self.assertEqual(len(asked), 1)
+        self.assertIn("repos/owner/repo/contents/pyproject.toml?ref=0123abc", asked[0])
+
+    def test_a_later_push_does_not_publish_a_version_still_without_a_release(self):
+        """The version's own run failed, or still waits for approval."""
+        outputs, log = self.decide(previous=self.project("1.2.0"))
+        self.assertEqual(outputs, {"publish": "false", "tag": "v1.2.0"})
+        self.assertIn("::notice::", log)
+
+    def test_the_previous_version_is_read_from_this_projects_file(self):
+        project = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+        version = tomllib.loads(project)["project"]["version"]
+        outputs, _ = self.decide(version=version, previous=project)
+        self.assertEqual(outputs, {"publish": "false", "tag": f"v{version}"})
+
+    def test_a_released_version_is_not_published_again(self):
+        for event in ("push", "workflow_dispatch"):
+            with self.subTest(event=event):
+                outputs, _ = self.decide(previous=self.project("1.1.0"), released="v1.2.0", event=event)
+                self.assertEqual(outputs, {"publish": "false", "tag": "v1.2.0"})
+                shutil.rmtree(self.root / "release")
+                (self.root / "output").unlink()
+
+    def test_an_unreadable_previous_version_publishes_with_a_warning(self):
+        outputs, log = self.decide(previous=None)
+        self.assertEqual(outputs, {"publish": "true", "tag": "v1.2.0"})
+        self.assertIn("::warning::", log)
+
+    def test_a_run_by_hand_publishes_a_version_without_a_release(self):
+        outputs, log = self.decide(previous=self.project("1.2.0"), event="workflow_dispatch")
+        self.assertEqual(outputs, {"publish": "true", "tag": "v1.2.0"})
+        self.assertNotIn("::warning::", log)
+
+    def test_only_main_decides_and_only_from_a_push_or_a_run_by_hand(self):
+        condition = re.search(r"^    if: (.*)$", jobs()["decide"], re.MULTILINE).group(1)
+        self.assertEqual(
+            condition,
+            "github.ref == 'refs/heads/main' && "
+            "(github.event_name == 'push' || github.event_name == 'workflow_dispatch')",
+        )
+        for name in ("sign", "release"):
+            self.assertIn("    if: needs.decide.outputs.publish == 'true'\n", jobs()[name])
+
+
+class SigningScriptTests(ScriptTestCase):
     def test_the_key_file_is_removed_even_when_signing_fails(self):
         script = step_script("sign", "Sign the in-app update manifest")
         # Everything up to the sign function, then one signature that openssl refuses.

@@ -59,8 +59,8 @@ publisher or prove correspondence to the source. Inspect the executable with
 `.github/workflows/windows.yml` is the active Windows CI workflow. It runs
 offline tests, UI checks and portable packaging for pull requests and pushes to
 `main`. The workflow uses immutable action commit IDs, hash-verified installs,
-and read-only permissions for PR builds. Only the release job, which runs after
-pushes to `main` once the maintainer has approved signing, uses temporary write
+and read-only permissions for PR builds. Only the release job, which runs on
+`main` once the maintainer has approved signing, uses temporary write
 permissions for attestations and release assets. Editing workflows through the
 CLI requires a credential permitted to manage them; the GitHub web editor is
 also supported. The workflow file stores no credentials; the sign job reads
@@ -72,10 +72,13 @@ publishes, never sees the key. No other job, and no pull request run, can read i
 Re-running only a failed release job publishes the build and manifest that were
 already approved and signed in that run, without asking again.
 
-When a merge to `main` carries an app version with no release yet, CI builds
-it and waits for the maintainer to approve the release run, which attests and publishes `v<version>` with the ZIP, the MSI,
-the Setup.exe and `SHA256SUMS.txt`. Bump the version in the PR to release it; merges that keep the
-current version only build.
+When a merge to `main` changes the app version, CI builds it and waits for the
+maintainer to approve the release run, which attests and publishes `v<version>`
+with the ZIP, the MSI, the Setup.exe and `SHA256SUMS.txt`. Merges that keep the
+current version only build, also when that version has no release yet. If its
+release run failed and can't be re-run, run the workflow by hand on `main`
+(Actions → Windows build → Run workflow): it publishes the current version if it
+has no release yet, after the same approval.
 Existing published assets are retained; they are not retroactively attested or
 replaced. For a newly attested ZIP (the MSI and Setup.exe verify the same way):
 
