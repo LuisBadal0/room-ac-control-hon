@@ -164,9 +164,11 @@ bullet.
 
 Only the push to `main` that changes the version publishes it: pull requests
 merged while a release waits for approval, or after its run failed, only build.
-If the release run fails, re-run it. If it can no longer be re-run, or needs a
-fix merged first, run **Windows build** by hand on `main` (Actions → Run
-workflow). That publishes `main` as it is then, if the current version has no
+If the release run fails, re-run its failed jobs, or all jobs when more than a
+day has passed, as the signed manifest is kept for one day. If it can no longer
+be re-run, or needs a fix merged first, run **Windows build** by hand on `main`
+(Actions → Run workflow), after cancelling the earlier run if it still waits
+for approval. That publishes `main` as it is then, if the current version has no
 release yet and after the same approval, so check first that the version's notes
 still describe it.
 

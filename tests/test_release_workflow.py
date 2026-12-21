@@ -171,7 +171,7 @@ class DecideTests(ScriptTestCase):
     def test_a_run_by_hand_publishes_a_version_without_a_release(self):
         outputs, log = self.decide(previous=self.project("1.2.0"), event="workflow_dispatch")
         self.assertEqual(outputs, {"publish": "true", "tag": "v1.2.0"})
-        self.assertNotIn("::warning::", log)
+        self.assertIn("::warning::Run by hand", log)
 
     def test_only_main_decides_and_only_from_a_push_or_a_run_by_hand(self):
         condition = re.search(r"^    if: (.*)$", jobs()["decide"], re.MULTILINE).group(1)
