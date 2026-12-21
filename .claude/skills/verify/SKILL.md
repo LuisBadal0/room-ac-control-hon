@@ -83,7 +83,7 @@ test that passes either way does not guard against the bug.
 
 ## 5. Review the diff
 
-Before opening the pull request, run `/code-review` on the branch. It follows
+Before opening the pull request, run `/code-review high` on the branch. It follows
 `REVIEW.md` from `main`. When the diff touches `updates.py`, `update_*.py`,
 `secure_state.py`, `login_view.py`, `diagnostics.py`, `packaging/` or
 `.github/workflows/`, run `/security-review` as well. Fix each Important finding,
