@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory() as directory:
         (save, None, ""),
         (cannot_save, None, "could not save the encrypted sign-in"),
         (save, updated, updated),
+        (cannot_save, updated, updated),  # Only the update's outcome is never said again.
     ):
         app.update_notice = update
         app.toast.hide()
@@ -75,12 +76,27 @@ with tempfile.TemporaryDirectory() as directory:
         app.storage.save_credentials = saving
         app.sign_in("sample@example.test", "fake-desktop-test-password")
         submissions[-1][0]([demo_device()])
-        assert notice in app.status.get(), app.status.get()
         root.update()
+        assert notice in app.status.get(), app.status.get()
         assert bool(app.toast.label.winfo_ismapped()) == bool(notice), notice
         assert app.update_notice is None  # Said once.
         assert app.storage.session_id() == "session-fixture"
     app.storage.save_credentials = save
+    # It waits for a window that is minimized, or in the notification area, when sign-in ends.
+    for hide in (root.iconify, root.withdraw):
+        app.toast.hide()
+        app.panel.pack_forget()
+        app.update_notice = updated
+        hide()
+        root.update()
+        app.sign_in("sample@example.test", "fake-desktop-test-password")
+        submissions[-1][0]([demo_device()])
+        root.update()
+        assert app.update_notice == updated
+        root.deiconify()
+        root.update()
+        assert app.update_notice is None and app.status.get() == updated, app.status.get()
+        assert app.toast.label.winfo_ismapped()
     root.withdraw()
     app.worker.controller.api = None
     app.close()

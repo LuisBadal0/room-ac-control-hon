@@ -138,6 +138,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.login_frame = self.login_view.frame
         self.login_frame.pack(fill="x", pady=(5, 0))
         self.panel = ttk.Frame(self.body)
+        self.panel.bind("<Map>", lambda event: self.show_update_notice())
         top = ttk.Frame(self.panel)
         top.pack(fill="x", pady=(0, 4))
         self.power_button = PowerButton(top, self.toggle_power)

@@ -48,8 +48,10 @@ class SessionMixin:
             except OSError as error:
                 diagnostics.record("credential_save_failed", error)
                 persistence_error = True
+            updated = self.update_notice  # Goes first: a failed save is said again next time, this is not.
             self.connected(devices)
-            if persistence_error:
+            if persistence_error and not updated:
+                self.root.update_idletasks()  # Messages only show once the dashboard itself does.
                 self.status.set("Connected, but Windows could not save the encrypted sign-in.")
 
         def failed(error):
@@ -81,11 +83,13 @@ class SessionMixin:
         self.status.set(
             "Design preview · No AC commands are sent." if self.demo else "Connected. Select changes, then apply."
         )
-        self.root.update_idletasks()  # Later messages only show once the dashboard itself does.
+        self.schedule_auto()
+
+    def show_update_notice(self):
+        """Say how the last update went, once the dashboard is on screen to show it."""
         if self.update_notice:
             self.status.set(self.update_notice)
             self.update_notice = None
-        self.schedule_auto()
 
     def logout(self):
         if self.busy:

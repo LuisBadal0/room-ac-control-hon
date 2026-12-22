@@ -20,7 +20,7 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ### Fixed
 
-- After an update, Room AC Control says whether it worked when the dashboard opens, also when it signs in by itself. Before, the message was replaced before you could read it.
+- After an update, Room AC Control says whether it worked once the dashboard is on screen, also when it signs in by itself or starts minimized. Before, the message was replaced before you could read it.
 
 ## [0.15.0] - 2026-12-19
 
