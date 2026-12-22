@@ -86,7 +86,9 @@ class SecureState:
         self.data: dict[str, Any] = {"version": 1, "profiles": {}}
         self.load_error = False
         self.dirty = False
+        self.login_on_disk = False  # Also true when the file cannot be read, as it may hold one.
         if persistent and self.path.exists():
+            self.login_on_disk = True
             try:
                 self.data = json.loads(protect(self.path.read_bytes(), decrypt=True).decode("utf-8"))
                 if self.data.get("version") != 1 or not isinstance(self.data.get("profiles"), dict):
@@ -104,6 +106,7 @@ class SecureState:
                             isinstance(values, dict) for values in programs.values()
                         ):
                             raise ValueError("Invalid saved profiles")
+                self.login_on_disk = bool(login)
             except (OSError, ValueError, UnicodeError, AttributeError, TypeError) as error:
                 diagnostics.record("state_load_failed", error)
                 self.data = {"version": 1, "profiles": {}}
@@ -115,6 +118,7 @@ class SecureState:
             return
         write_protected(self.path, json.dumps(self.data, ensure_ascii=False).encode("utf-8"))
         self.dirty = False
+        self.login_on_disk = bool(self.data.get("login"))
 
     def credentials(self):
         with self.lock:

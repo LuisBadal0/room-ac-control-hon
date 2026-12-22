@@ -332,7 +332,9 @@ class Toast:
         self.job = self.window.after(int(seconds * 1000), self.hide)
 
     def hide(self):
-        self.job = None
+        if self.job is not None:
+            self.window.after_cancel(self.job)
+            self.job = None
         if self.label.winfo_exists():
             self.label.place_forget()
 

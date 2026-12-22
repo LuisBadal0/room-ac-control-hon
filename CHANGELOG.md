@@ -18,6 +18,11 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 - hOn's older sign-in, and the **Settings › Sign-in** switch that chose between the two. If hOn's sign-in cannot be reached, the app says so instead of trying the older one.
 
+### Fixed
+
+- After an update, Room AC Control says whether it worked once the dashboard is on screen, also when it signs in by itself or starts minimized. Before, the message was replaced before you could read it.
+- When Windows cannot remove your saved sign-in, the app says so. Before, it said it could not save it, even if there was nothing to remove.
+
 ## [0.15.0] - 2026-12-19
 
 ### Added

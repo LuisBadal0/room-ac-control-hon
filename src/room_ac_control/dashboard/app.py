@@ -67,7 +67,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.schedules_view = None
         self.updates_view = None
         self.update_job = None
-        self.update_notice = None
+        # How the last update and saving the sign-in went; they wait for the dashboard to be on screen.
+        self.update_notice = self.sign_in_notice = None
         self.instance = None  # The single-instance lock, set by main().
         self.worker = Worker(memory=self.memory)
         self.tray = None
@@ -138,6 +139,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.login_frame = self.login_view.frame
         self.login_frame.pack(fill="x", pady=(5, 0))
         self.panel = ttk.Frame(self.body)
+        self.panel.bind("<Map>", lambda event: self.show_notices())
         top = ttk.Frame(self.panel)
         top.pack(fill="x", pady=(0, 4))
         self.power_button = PowerButton(top, self.toggle_power)
@@ -305,7 +307,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         if not self.panel.winfo_ismapped() or not message or message in self.QUIET:
             return
         bottom = self.content.winfo_y() + self.body.winfo_y() + self.panel.winfo_y() + self.panel.winfo_height() - 58
-        self.toast.show(tr(self.root, message), bottom)
+        lines = [tr(self.root, line) for line in message.splitlines()]
+        self.toast.show("\n".join(lines), bottom, seconds=6 * len(lines))
 
     def paint_connection(self):
         text = self.connection.get()

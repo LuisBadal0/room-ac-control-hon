@@ -27,6 +27,7 @@ EVENTS = {
     "state_load_failed",
     "state_save_failed",
     "credential_save_failed",
+    "credential_remove_failed",
     "timer_status_failed",
     "weather_failed",
     "history_load_failed",
