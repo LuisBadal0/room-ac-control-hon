@@ -29,6 +29,7 @@ docs/PROJECT_PREVIEW.md
 *.pfx
 *.p12
 *.ppk
+secrets/
 credentials*.json
 tokens*.json
 state*.json
