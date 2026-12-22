@@ -10,6 +10,7 @@ from . import __version__
 
 EVENTS = {
     "cloud_operation_failed",
+    "sign_in_failed",
     "notification_failed",
     "subscription_failed",
     "notification_close_failed",
@@ -46,6 +47,7 @@ ERROR_TYPES = {
     "HonAuthenticationError",
     "NoAuthenticationException",
     "ControlError",
+    "SessionError",
 }
 
 

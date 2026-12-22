@@ -38,7 +38,7 @@ Keep the `runtime/` folder next to the launcher: it contains the application, Py
 - Energy use, from the same hOn statistics as hOn's **Energy consumption** panel: this week's, month's and year's kWh with a bar per day or month, under **Energy** in the same sheet. ACs that do not measure their consumption show that hOn has no data.
 - Banners for AC errors (with the reported code), defrosting and filter-cleaning reminders.
 - Light and dark modes. **Appearance** follows the Windows app mode by default, or stays on Light or Dark; the choice is saved.
-- One **Settings** button in the window header for Appearance, Language, Notifications, Sign-in, Updates and Sign out.
+- One **Settings** button in the window header for Appearance, Language, Notifications, Updates and Sign out.
 - The Manrope typeface, bundled with the app.
 - A room card showing the selected AC, with a chooser for multiple units.
 - Auto, Cool, Dry, Heat and Fan modes when supported by your AC. Cool Night and Heat Night use the unit's Sleep feature.

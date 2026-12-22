@@ -6,8 +6,7 @@
 hOn email and password, together with program preferences, in
 `%LOCALAPPDATA%\RoomACControl\state.dpapi`. Windows DPAPI encrypts this file for
 your Windows user account. Session tokens are kept in memory, not saved to disk.
-When the app used hOn's current sign-in (see below), Remember me also saves that
-session's id in the same encrypted file, so the next start can continue the session
+Remember me also saves the hOn session's id in the same encrypted file, so the next start can continue the session
 instead of sending the password again. **Sign out** removes it from this computer.
 
 DPAPI is not protection against malware or other programs running as your
@@ -28,8 +27,8 @@ HTTPS to `api-iot.he.services`. The third-party **pyhOn** library handles the
 rest of the connection and runs in the same process, so you trust both the app
 and its dependencies with your credentials.
 
-Like the hOn app, it sends the email and password in the request address; the
-app never logs that address. It then renews the session with its id. If hOn ends
+Like the hOn app, Room AC Control sends the email and password in the request
+address; it never logs that address. It then renews the session with its id. If hOn ends
 the session while the app runs, the app sends the password again on its own at
 most once an hour, and stops if hOn refuses it. After hOn says it is limiting
 sign-ins, the app sends no password for 15 minutes, even if it is restarted: the

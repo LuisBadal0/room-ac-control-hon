@@ -81,7 +81,7 @@ class Worker:
                     from aiohttp import ClientError
                     from pyhon.exceptions import HonAuthenticationError, NoAuthenticationException
 
-                    diagnostics.record("cloud_operation_failed", error)
+                    diagnostics.record("sign_in_failed" if operation == "login" else "cloud_operation_failed", error)
                     if isinstance(error, ControlError):
                         text = str(error)
                     elif isinstance(error, (HonAuthenticationError, NoAuthenticationException)):
