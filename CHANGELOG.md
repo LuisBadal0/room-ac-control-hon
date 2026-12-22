@@ -21,7 +21,7 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 ### Fixed
 
 - After an update, Room AC Control says whether it worked once the dashboard is on screen, also when it signs in by itself or starts minimized. Before, the message was replaced before you could read it.
-- When Windows cannot remove your saved sign-in, the app says so. Before, it said it could not save it.
+- When Windows cannot remove your saved sign-in, the app says so. Before, it said it could not save it, even if there was nothing to remove.
 
 ## [0.15.0] - 2026-12-19
 

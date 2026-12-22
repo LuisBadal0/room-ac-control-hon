@@ -40,18 +40,20 @@ class SessionMixin:
 
         def done(devices):
             remember = self.remember_account.get()
+            self.sign_in_notice = None
             try:
                 if remember:
                     self.storage.save_credentials(email, password, self.worker.controller.session_id)
                 else:
                     self.storage.forget_credentials()
             except OSError as error:
-                diagnostics.record("credential_save_failed", error)
-                self.notices.append(
-                    "Connected, but Windows could not save the encrypted sign-in."
-                    if remember
-                    else "Could not remove saved sign-in. Check access to the app's data folder."
-                )
+                if remember:
+                    diagnostics.record("credential_save_failed", error)
+                    self.sign_in_notice = "Connected, but Windows could not save the encrypted sign-in."
+                else:
+                    diagnostics.record("credential_remove_failed", error)
+                    if self.storage.login_on_disk:
+                        self.sign_in_notice = "Could not remove saved sign-in. Check access to the app's data folder."
             self.connected(devices)
 
         def failed(error):
@@ -85,15 +87,11 @@ class SessionMixin:
         )
         self.schedule_auto()
 
-    NOTICE_MS = 6000  # As long as a toast stays.
-
     def show_notices(self):
-        """Show the waiting messages one after the other, once the dashboard is on screen."""
-        if self.closing or not self.notices or not self.panel.winfo_ismapped():
-            return
-        self.status.set(self.notices.pop(0))
-        if self.notices:
-            self.root.after(self.NOTICE_MS, self.show_notices)
+        """Say, in one message, how the last update and saving the sign-in went."""
+        if notices := [notice for notice in (self.update_notice, self.sign_in_notice) if notice]:
+            self.update_notice = self.sign_in_notice = None
+            self.status.set("\n".join(notices))
 
     def logout(self):
         if self.busy:

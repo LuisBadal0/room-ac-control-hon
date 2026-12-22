@@ -67,7 +67,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.schedules_view = None
         self.updates_view = None
         self.update_job = None
-        self.notices = []  # Messages that wait for the dashboard to be on screen.
+        # How the last update and saving the sign-in went; they wait for the dashboard to be on screen.
+        self.update_notice = self.sign_in_notice = None
         self.instance = None  # The single-instance lock, set by main().
         self.worker = Worker(memory=self.memory)
         self.tray = None
@@ -125,8 +126,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.updater.listen(self.updates_changed)
         if location is not None:
             try:
-                if outcome := updates.finish(location, __version__):
-                    self.notices.append(outcome)
+                self.update_notice = updates.finish(location, __version__)
             except OSError as error:
                 diagnostics.record("update_failed", error)
         self.content = ttk.Frame(root)
@@ -207,8 +207,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.poll_job = root.after(100, self.poll)
         if not demo:
             root.after(200, self.auto_sign_in)
-        if self.notices:
-            self.status.set(self.notices[0])
+        if self.update_notice:
+            self.status.set(self.update_notice)
         if self.updater.supported:
             self.update_job = root.after(updates.FIRST_CHECK_MS, self.auto_check_updates)
 
@@ -307,7 +307,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         if not self.panel.winfo_ismapped() or not message or message in self.QUIET:
             return
         bottom = self.content.winfo_y() + self.body.winfo_y() + self.panel.winfo_y() + self.panel.winfo_height() - 58
-        self.toast.show(tr(self.root, message), bottom)
+        self.toast.show("\n".join(tr(self.root, line) for line in message.splitlines()), bottom)
 
     def paint_connection(self):
         text = self.connection.get()

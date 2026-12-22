@@ -1,16 +1,21 @@
 """Saved-login flow and tray lifecycle without a real account or AC command."""
 
+import os
 import queue
+import socket
 import sys
 import tempfile
-import time
 import tkinter as tk
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from room_ac_control import secure_state, updates
 from room_ac_control.dashboard import App
+from room_ac_control.i18n import tr
 from room_ac_control.secure_state import SecureState
+from room_ac_control.worker import Worker
 from tests.ui_smoke import demo_device
 
 with tempfile.TemporaryDirectory() as directory:
@@ -55,64 +60,67 @@ with tempfile.TemporaryDirectory() as directory:
     submissions[-1][0]([demo_device()])
     assert app.storage.credentials() is not None
     # A sign-in saves the session hOn gave it. How the last update went, and a saved sign-in that
-    # could not be written or removed, show one after the other as the dashboard opens.
+    # could not be written or removed, show in one message as the dashboard opens.
     root.deiconify()
     app.worker.controller.api = type("Api", (), {"auth": type("Auth", (), {"session_id": "session-fixture"})})
-    app.NOTICE_MS = 300
-    save, forget = app.storage.save_credentials, app.storage.forget_credentials
     updated = "Updated to version 1.2.3."
     unsaved = "Connected, but Windows could not save the encrypted sign-in."
     kept = "Could not remove saved sign-in. Check access to the app's data folder."
 
-    def fails(*args):
-        raise OSError("disk full")
-
-    def reconnect(hide=None):
+    def reconnect(remember=True, writes=True, hide=None):
         app.toast.hide()
         app.panel.pack_forget()
         if hide:
             hide()
         root.update()
+        app.remember_account.set(remember)
         app.sign_in("sample@example.test", "fake-desktop-test-password")
-        submissions[-1][0]([demo_device()])
+        with mock.patch.object(secure_state, "write_protected", secure_state.write_protected if writes else no_space):
+            submissions[-1][0]([demo_device()])
         root.update()
 
-    def shown():
-        """The messages that appear, in order, until none waits."""
-        messages, deadline = [], time.monotonic() + 5
-        while time.monotonic() < deadline:
-            root.update()
-            text = app.toast.label.cget("text") if app.toast.label.winfo_ismapped() else ""
-            if text and text not in messages:
-                messages.append(text)
-            if not app.notices:
-                return messages
-            time.sleep(0.01)
-        raise AssertionError((messages, app.notices))
+    def no_space(*args):
+        raise OSError("disk full")
 
-    for remember, waiting, expected in (
-        (True, [], []),
-        (True, [updated], [updated]),
-        ("fails", [], [unsaved]),
-        ("fails", [updated], [updated, unsaved]),
-        (False, [updated], [updated, kept]),
+    def shown():
+        return app.toast.label.cget("text") if app.toast.label.winfo_ismapped() else ""
+
+    for update, remember, writes, expected in (
+        (None, True, True, ""),
+        (updated, True, True, updated),
+        (None, True, False, unsaved),
+        (updated, True, False, updated + "\n" + unsaved),
+        (updated, False, False, updated + "\n" + kept),
+        (None, False, False, kept),  # The file still holds the sign-in from before.
+        (None, False, True, ""),
+        (None, False, False, ""),  # Nothing is saved any more, so nothing was left behind.
+        (None, True, True, ""),
     ):
-        app.storage.save_credentials = fails if remember == "fails" else save
-        app.storage.forget_credentials = fails
-        app.remember_account.set(bool(remember))
-        app.notices = list(waiting)
-        reconnect()
-        assert shown() == expected, (remember, waiting)
-        assert app.storage.session_id() == "session-fixture"
-    app.storage.save_credentials, app.storage.forget_credentials = save, forget
-    app.remember_account.set(True)
+        app.update_notice = update
+        reconnect(remember, writes)
+        assert shown() == expected, (update, remember, writes, shown())
+        assert app.update_notice is None and app.sign_in_notice is None  # Said once.
+    assert app.storage.session_id() == "session-fixture"
+    app.set_language("pt-PT")
+    app.update_notice = updated
+    reconnect(writes=False)
+    assert shown() == "\n".join(tr(root, line) for line in (updated, unsaved)) != updated + "\n" + unsaved
+    app.set_language("en")
     # They wait for a window that is minimized, or in the notification area, when sign-in ends.
     for hide in (root.iconify, root.withdraw):
-        app.notices = [updated]
-        reconnect(hide)
-        assert app.notices == [updated]
+        app.update_notice = updated
+        reconnect(hide=hide)
+        assert app.update_notice == updated
         root.deiconify()
-        assert shown() == [updated]
+        root.update()
+        assert app.update_notice is None and shown() == updated
+    # A sign-in that ends well drops what an earlier one, never seen, had to say.
+    reconnect(writes=False, hide=root.withdraw)
+    assert app.sign_in_notice == unsaved
+    reconnect()
+    root.deiconify()
+    root.update()
+    assert shown() == ""
     root.withdraw()
     app.worker.controller.api = None
     app.close()
@@ -206,4 +214,26 @@ with tempfile.TemporaryDirectory() as directory:
     assert reopened.login_view.animation.closed
     assert reopened.login_view.animation.job is None
     assert tray.stopped
+# The first start after an update, as the installed app does it: it signs in by itself and then says
+# how the update went. Its files are temporary, and nothing reaches the network.
+with tempfile.TemporaryDirectory() as directory:
+    submissions = []
+    with (
+        mock.patch.dict(os.environ, {"LOCALAPPDATA": directory}),
+        mock.patch.object(socket, "getaddrinfo", side_effect=AssertionError("The network was used.")),
+        mock.patch.object(Worker, "submit", lambda worker, *args, **kwargs: submit(*args, **kwargs)),
+        mock.patch.object(updates, "install_location", return_value=Path(directory) / "app"),
+        mock.patch.object(updates, "finish", return_value=updated),
+    ):
+        SecureState().save_credentials("sample@example.test", "fake-desktop-test-password", "session-fixture")
+        root = tk.Tk()
+        app = App(root, enable_tray=False, language="en")
+        app.auto_sign_in()
+        root.update()
+        assert app.status.get() == "Signing in with your saved account…"
+        assert submissions[-1][1] == "login"
+        submissions[-1][0]([demo_device()])
+        root.update()
+        assert shown() == updated, shown()
+        app.close()
 print("Login animation success/failure/close, encrypted auto sign-in and tray lifecycle checks passed offline.")
