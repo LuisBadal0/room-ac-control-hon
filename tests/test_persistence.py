@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from pyhon.commands import HonCommand
 from pyhon.exceptions import ApiError
@@ -45,6 +46,25 @@ class EncryptionTests(unittest.TestCase):
             reopened = SecureState(path)
             self.assertTrue(reopened.load_error)
             self.assertIsNone(reopened.credentials())
+            self.assertTrue(reopened.login_on_disk)  # It cannot be read, so it may hold one.
+
+    def test_knows_whether_the_file_holds_a_sign_in(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "state.dpapi"
+            store = SecureState(path)
+            self.assertFalse(store.login_on_disk)
+            with mock.patch("room_ac_control.secure_state.write_protected", side_effect=OSError("disk full")):
+                self.assertRaises(OSError, store.save_credentials, "sample@example.test", "dummy-test-value")
+            self.assertFalse(store.login_on_disk)
+            store.save_credentials("sample@example.test", "dummy-test-value")
+            self.assertTrue(store.login_on_disk)
+            self.assertTrue(SecureState(path).login_on_disk)
+            with mock.patch("room_ac_control.secure_state.write_protected", side_effect=OSError("disk full")):
+                self.assertRaises(OSError, store.forget_credentials)
+            self.assertTrue(store.login_on_disk)
+            store.forget_credentials()
+            self.assertFalse(store.login_on_disk)
+            self.assertFalse(SecureState(path).login_on_disk)
 
     def test_failed_write_retries_even_when_values_are_unchanged(self):
         with tempfile.TemporaryDirectory() as directory:

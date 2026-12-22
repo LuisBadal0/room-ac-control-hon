@@ -114,6 +114,21 @@ with tempfile.TemporaryDirectory() as directory:
         root.deiconify()
         root.update()
         assert app.update_notice is None and shown() == updated
+    # What a later write settled while the window was hidden is not said any more.
+    for remember in (True, False):
+        reconnect()
+        reconnect(remember, writes=False, hide=root.withdraw)
+        app.storage.write()
+        root.deiconify()
+        root.update()
+        assert shown() == "", (remember, shown())
+    # An older message's timer does not take a newer message away.
+    app.toast.show("Older", 400, seconds=0.2)
+    app.toast.hide()
+    app.toast.show("Newer", 400)
+    root.after(400, root.quit)
+    root.mainloop()
+    assert shown() == "Newer"
     # A sign-in that ends well drops what an earlier one, never seen, had to say.
     reconnect(writes=False, hide=root.withdraw)
     assert app.sign_in_notice == unsaved

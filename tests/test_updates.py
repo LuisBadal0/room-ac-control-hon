@@ -412,6 +412,15 @@ class InstallTests(unittest.TestCase):
             self.assertTrue(backup.exists())
             self.assertEqual(list(folder.glob("*.zip*")), [])
 
+    def test_an_update_file_still_in_use_does_not_hide_the_outcome(self):
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            (folder / "result.json").write_text('{"ok": true, "version": "9.9.9"}', encoding="utf-8")
+            (folder / "Room-AC-Control-for-hOn-9.9.9.msi").write_text("installer")
+            with patch.object(Path, "unlink", side_effect=PermissionError("in use")):
+                message = updates.finish(None, "9.9.9", folder)
+            self.assertEqual(message, "Updated to version 9.9.9.")
+
 
 class UpdaterTests(unittest.TestCase):
     def wait(self, updater, states):

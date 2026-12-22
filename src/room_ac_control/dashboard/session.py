@@ -89,6 +89,8 @@ class SessionMixin:
 
     def show_notices(self):
         """Say, in one message, how the last update and saving the sign-in went."""
+        if not self.storage.dirty:
+            self.sign_in_notice = None  # Written after all, while the window was hidden.
         if notices := [notice for notice in (self.update_notice, self.sign_in_notice) if notice]:
             self.update_notice = self.sign_in_notice = None
             self.status.set("\n".join(notices))

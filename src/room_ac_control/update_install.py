@@ -12,6 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .diagnostics import diagnostics
 from .update_release import (
     BUNDLE_UPGRADE_CODE,
     EXECUTABLE,
@@ -345,6 +346,14 @@ def launch_installer_helper(
     )
 
 
+def discard(path):
+    """Delete a file of an update; one still in use stays for the next start."""
+    try:
+        path.unlink(missing_ok=True)
+    except OSError as error:
+        diagnostics.record("update_failed", error)
+
+
 def finish(location, current, folder=None):
     """After a start: report the last update's outcome and tidy up its files."""
     folder = folder or updates_folder()
@@ -380,7 +389,7 @@ def finish(location, current, folder=None):
             message = f"The update could not be installed. Room AC Control is still on version {current}."
     except (OSError, ValueError, AttributeError):
         pass
-    result.unlink(missing_ok=True)
+    discard(result)
     if location is not None:
         # RoomACControl.old-<number> is where the helper set the app aside when an older
         # RoomACControl.old could not be removed.
@@ -390,8 +399,8 @@ def finish(location, current, folder=None):
             shutil.rmtree(leftover, ignore_errors=True)
     if folder.exists():
         for download in folder.glob("Room-AC-Control-for-hOn-*"):
-            download.unlink(missing_ok=True)
+            discard(download)
         if succeeded:
             # A failed installer's log stays for troubleshooting until the next update.
-            (folder / "install.log").unlink(missing_ok=True)
+            discard(folder / "install.log")
     return message

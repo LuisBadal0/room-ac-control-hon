@@ -307,7 +307,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         if not self.panel.winfo_ismapped() or not message or message in self.QUIET:
             return
         bottom = self.content.winfo_y() + self.body.winfo_y() + self.panel.winfo_y() + self.panel.winfo_height() - 58
-        self.toast.show("\n".join(tr(self.root, line) for line in message.splitlines()), bottom)
+        lines = [tr(self.root, line) for line in message.splitlines()]
+        self.toast.show("\n".join(lines), bottom, seconds=6 * len(lines))
 
     def paint_connection(self):
         text = self.connection.get()
