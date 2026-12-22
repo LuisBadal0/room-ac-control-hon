@@ -50,7 +50,6 @@ class SessionMixin:
                 persistence_error = True
             self.connected(devices)
             if persistence_error:
-                self.root.update_idletasks()  # Messages only show once the dashboard itself does.
                 self.status.set("Connected, but Windows could not save the encrypted sign-in.")
 
         def failed(error):
@@ -82,6 +81,7 @@ class SessionMixin:
         self.status.set(
             "Design preview · No AC commands are sent." if self.demo else "Connected. Select changes, then apply."
         )
+        self.root.update_idletasks()  # Later messages only show once the dashboard itself does.
         if self.update_notice:
             self.status.set(self.update_notice)
             self.update_notice = None

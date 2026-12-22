@@ -53,15 +53,21 @@ with tempfile.TemporaryDirectory() as directory:
     app.memory.use_account("sample@example.test")
     submissions[-1][0]([demo_device()])
     assert app.storage.credentials() is not None
-    # A sign-in saves the session hOn gave it, and one that cannot be saved says so as the
-    # dashboard opens.
+    # A sign-in saves the session hOn gave it. One that cannot be saved, and how the last update
+    # went, show as the dashboard opens.
     root.deiconify()
     save = app.storage.save_credentials
 
     def cannot_save(*args):
         raise OSError("disk full")
 
-    for saving, notice in ((save, ""), (cannot_save, "could not save the encrypted sign-in")):
+    updated = "Updated to version 1.2.3."
+    for saving, update, notice in (
+        (save, None, ""),
+        (cannot_save, None, "could not save the encrypted sign-in"),
+        (save, updated, updated),
+    ):
+        app.update_notice = update
         app.toast.hide()
         app.panel.pack_forget()
         root.update()
@@ -72,6 +78,7 @@ with tempfile.TemporaryDirectory() as directory:
         assert notice in app.status.get(), app.status.get()
         root.update()
         assert bool(app.toast.label.winfo_ismapped()) == bool(notice), notice
+        assert app.update_notice is None  # Said once.
         assert app.storage.session_id() == "session-fixture"
     app.storage.save_credentials = save
     root.withdraw()

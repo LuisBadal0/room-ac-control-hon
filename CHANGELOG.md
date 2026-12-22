@@ -18,6 +18,10 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 - hOn's older sign-in, and the **Settings › Sign-in** switch that chose between the two. If hOn's sign-in cannot be reached, the app says so instead of trying the older one.
 
+### Fixed
+
+- After an update, Room AC Control says whether it worked when the dashboard opens, also when it signs in by itself. Before, the message was replaced before you could read it.
+
 ## [0.15.0] - 2026-12-19
 
 ### Added
