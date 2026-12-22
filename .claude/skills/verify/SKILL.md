@@ -91,12 +91,17 @@ session's work. A test that passes either way does not guard against the bug.
 
 ## 5. Review the diff
 
-Before opening the pull request, run `/code-review high` on the branch. It follows
-`REVIEW.md` from `main`. When the diff touches credentials, network code, the
-updater, packaging or CI, run `/security-review` as well: for example
+When the diff changes logic in code, CI, hooks or scripts, run `/code-review high`
+once, on the finished diff, before opening the pull request. It follows
+`REVIEW.md` from `main`. Skip it for documentation, text, version bumps and files
+copied unchanged from the project template, and say so in **Checks**.
+
+When the diff touches credentials, network code, the updater, packaging or CI,
+run `/security-review` as well: for example
 `cloud_login.py`, `secure_state.py`, `login_view.py`, `controller.py`,
 `weather.py`, `diagnostics.py`, `updates.py`, `update_*.py`, `packaging/` or
-`.github/workflows/`. Fix each finding, or say in **Checks** why it stays.
+`.github/workflows/`. Fix each finding, or say in **Checks** why it stays,
+then rerun the tests. Review again only when a fix changed the approach.
 
 ## 6. When a check fails
 
