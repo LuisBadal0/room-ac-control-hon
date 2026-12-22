@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Stop hook for Claude Code (.claude/settings.json) and Codex (.codex/hooks.json):
-# when the agent finishes a turn that left changes in the working tree, run the
-# project's fast checks. If they fail, the agent is sent back to fix them.
+# when the agent finishes a turn with uncommitted changes or commits that aren't on
+# a remote yet, run the project's fast checks. If they fail, the agent is sent back
+# to fix them. CI checks what is pushed, once it has a pull request.
 # On the MAX_ROUNDS-th failed round it is sent back once more, told to stop and
 # report the failure, so the owner reads it in the agent's last message; the next
 # stop is let through.
@@ -19,12 +20,24 @@ MAX_ROUNDS=3
 # The repository root, wherever the session started.
 cd "$(dirname "$0")/../.." || exit 0
 
-# Nothing changed in this turn: nothing to check.
-[ -z "$(git status --porcelain 2>/dev/null)" ] && exit 0
-
 input=$(cat)
 session=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
 counter="${TMPDIR:-/tmp}/claude-checks-${session:-unknown}"
+
+# Every commit is on a remote, or main already has its changes: a squash merge puts
+# them there as a different commit, so merging HEAD again would change nothing.
+all_pushed() {
+  [ -z "$(git log -1 --format=%h HEAD --not --remotes 2>/dev/null)" ] && return 0
+  local merged
+  merged=$(git merge-tree --write-tree origin/main HEAD 2>/dev/null) &&
+    [ "$merged" = "$(git rev-parse 'origin/main^{tree}')" ]
+}
+
+# Nothing to check.
+if [ -z "$(git status --porcelain 2>/dev/null)" ] && all_pushed; then
+  rm -f "$counter"
+  exit 0
+fi
 
 if output=$(bash -c "$CHECK_COMMAND" 2>&1); then
   rm -f "$counter"

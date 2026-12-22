@@ -31,8 +31,9 @@ user's saved account.
 
 To measure test coverage, run both suites under coverage and combine them:
 `.venv\Scripts\python.exe -m coverage run -m unittest discover -s tests`, then
-`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`, `coverage combine`
-and `coverage report`. CI does the same and fails below the `fail_under` value in
+`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`,
+`.venv\Scripts\python.exe -m coverage combine` and
+`.venv\Scripts\python.exe -m coverage report`. CI does the same and fails below the `fail_under` value in
 `pyproject.toml`.
 
 `tests/test_pyhon_contract.py` runs a public, anonymized hOn archive
@@ -116,16 +117,20 @@ Before opening a pull request, run the change as a user would and write what
 you ran and saw in **Checks**. For agents this is the `verify` skill in
 `.claude/skills/verify/`. The hooks run the same scripts in Claude Code
 (`.claude/settings.json`) and Codex (`.codex/hooks.json`):
-`.claude/hooks/setup.sh` installs dependencies when an agent session starts,
-`.claude/hooks/ruff_after_edit.py` formats and lints each edited Python file,
-and `.claude/hooks/run-checks.sh` runs the fast checks whenever the agent
-finishes with uncommitted changes, sending it back to fix failures. Codex asks
-you to trust the project's hooks the first time, and again after they change
-(`/hooks`). On Windows both run the shell scripts with Git Bash, which must
+`.claude/hooks/setup.sh` creates `.venv` if it is missing and installs
+dependencies when an agent session starts, `.claude/hooks/ruff_after_edit.py`
+formats and lints each edited Python file, and `.claude/hooks/run-checks.sh`
+runs the fast checks whenever the agent finishes with uncommitted changes or
+commits it hasn't pushed, sending it back to fix failures (CI checks what is
+pushed, once it has a pull request). Codex asks you to trust the project's hooks
+the first time, and again after they change (`/hooks`). On Windows both run the shell scripts with Git Bash, which must
 be installed, and the format hook with the project's `.venv` Python. Agents
 sometimes write files with shell commands, which aren't formatted on edit, so
-`run-checks.sh` also runs `ruff format --check`. Reviews follow [REVIEW.md](REVIEW.md); add a rule there when a bug reaches a
-release, and change it, tests, CI or hooks in their own pull request.
+`run-checks.sh` also runs `ruff format --check`. `bash
+.claude/hooks/test-hooks.sh` tests `run-checks.sh`; the unit tests cover the
+other two. Reviews follow [REVIEW.md](REVIEW.md); add a rule there when a bug
+reaches a release. Change it, CI or hooks in their own pull request. Tests for a
+change go in the same pull request as the change.
 
 ## Branches and pull requests
 
@@ -156,7 +161,7 @@ does the rest:
   **Unreleased** above it.
 
 Merging it publishes one release with all of those changes, once the maintainer
-approves the `release` environment run, which signs the update manifests and
+approves the `release` environment run, which signs the update manifest and
 publishes. CI turns the section into the GitHub release notes
 (`tools/release_notes.py`), followed by GitHub's list of merged pull requests.
 The build fails if the current version has no dated section with at least one

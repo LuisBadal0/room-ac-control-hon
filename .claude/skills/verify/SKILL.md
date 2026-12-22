@@ -76,18 +76,27 @@ list). For those, the matching smoke check is the evidence; say so.
 
 ## 4. Prove a fix
 
-On a `fix/` branch, the new or changed test must fail without the fix. Stash or
-revert only the source change (`git stash push -- src`), run the test and see it
-fail for the reason the bug describes, then restore the fix and see it pass. A
-test that passes either way does not guard against the bug.
+On a `fix/` branch, the new or changed test must fail without the fix. If you did
+not see it fail before writing the fix, undo only the source change:
+
+```
+git diff --merge-base origin/main --binary --output=<scratchpad>/fix.patch -- src
+git apply -R <scratchpad>/fix.patch
+```
+
+Run the test and see it fail for the reason the bug describes, then restore the
+fix with `git apply <scratchpad>/fix.patch` and see it pass. Don't use
+`git stash`: all worktrees share one stash, so a pop can restore another
+session's work. A test that passes either way does not guard against the bug.
 
 ## 5. Review the diff
 
-Before opening the pull request, run `/code-review` on the branch. It follows
-`REVIEW.md` from `main`. When the diff touches `updates.py`, `update_*.py`,
-`secure_state.py`, `login_view.py`, `diagnostics.py`, `packaging/` or
-`.github/workflows/`, run `/security-review` as well. Fix each Important finding,
-or say in the PR why it does not apply.
+Before opening the pull request, run `/code-review high` on the branch. It follows
+`REVIEW.md` from `main`. When the diff touches credentials, network code, the
+updater, packaging or CI, run `/security-review` as well: for example
+`cloud_login.py`, `secure_state.py`, `login_view.py`, `controller.py`,
+`weather.py`, `diagnostics.py`, `updates.py`, `update_*.py`, `packaging/` or
+`.github/workflows/`. Fix each finding, or say in **Checks** why it stays.
 
 ## 6. When a check fails
 

@@ -12,9 +12,9 @@
   titled `Release x.y.z (vx.y.z)`, bumps the four version files (below) and
   renames **Unreleased** to `[x.y.z] - YYYY-MM-DD`, with a new, empty
   **Unreleased** above it. Merging it builds; after the owner approves the
-  `release` environment run, CI signs the update manifests and publishes the
-  release, with the notes from `tools/release_notes.py` (checked by
-  `tests/test_version.py`).
+  `release` environment run, CI signs the update manifest (`update-v2.json`)
+  and publishes the release, with the notes from `tools/release_notes.py`
+  (checked by `tests/test_version.py`).
 - Never commit secrets, account data or build output.
 - Keep credentials, account data, generated runtimes and local previews out of
   Git. Keep real secrets outside the project folder. The deny rules in
@@ -37,18 +37,28 @@
   (parsing, encoding, money, migrations), add property tests.
 - Never skip a failing or flaky test, add sleeps, or retry until it passes. If
   you cannot find the cause, say so.
-- A change never edits its own checks: do not change tests, CI, hooks or
-  `REVIEW.md` to make it pass. Changes to them get their own PR.
+- A change never loosens its own checks: don't weaken, skip or delete tests,
+  or change CI, hooks or `REVIEW.md`, to make it pass. Changes to CI, hooks and
+  `REVIEW.md` get their own PR. New tests for the change belong in the same PR,
+  and so do updates to tests for behaviour it changes on purpose; **Checks**
+  says why each existing test changed.
 - After three failed rounds of fixing the same problem, stop and ask the owner.
-- Reviews follow `REVIEW.md`, which says what a review looks for; run
-  `/code-review` before opening a pull request.
+- Reviews follow `REVIEW.md`. Before opening a pull request, review the diff
+  with fresh context (`/code-review high`, plus `/security-review` when it
+  touches credentials, network code, the updater, packaging or CI). Fix each
+  finding, or say in **Checks** why it stays.
 - Hooks in `.claude/settings.json` (Claude Code) and `.codex/hooks.json`
-  (Codex) run the same scripts: `.claude/hooks/setup.sh` installs the dev
-  dependencies when a session starts, `.claude/hooks/ruff_after_edit.py` runs
-  ruff format then ruff check after each edit to a Python file in `src`,
-  `tests` or `tools`, and `.claude/hooks/run-checks.sh` runs ruff, mypy and
-  the unit tests before the agent stops, sending it back if they fail. Codex
-  asks to trust the hooks the first time (`/hooks`).
+  (Codex) run the same scripts: `.claude/hooks/setup.sh` creates `.venv` if it
+  is missing and installs the dev dependencies when a session starts,
+  `.claude/hooks/ruff_after_edit.py` runs ruff format then ruff check after each
+  edit to a Python file in `src`, `tests` or `tools`, and
+  `.claude/hooks/run-checks.sh` runs ruff, mypy and the unit tests before the
+  agent stops with uncommitted changes or commits it hasn't pushed, sending it
+  back if they fail. Codex asks to trust the hooks the first time (`/hooks`).
+  After changing a hook, run `bash .claude/hooks/test-hooks.sh` and the unit
+  tests.
+  `.claude/settings.json` also denies Claude the usual ways to force-push; never
+  force-push in another way either.
 
 ## Project
 
@@ -80,8 +90,9 @@ CI measures coverage over the unit tests and smoke checks together and fails
 below `fail_under` in `pyproject.toml` (see CONTRIBUTING.md for the local
 commands). To measure it locally, run both suites under coverage and combine
 them: `.venv\Scripts\python.exe -m coverage run -m unittest discover -s tests`,
-`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`, `coverage combine`
-and `coverage report`.
+`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`,
+`.venv\Scripts\python.exe -m coverage combine` and
+`.venv\Scripts\python.exe -m coverage report`.
 
 Update a locked Python dependency with
 `.venv\Scripts\python.exe tools/update_lock.py <name>==<version>`;
