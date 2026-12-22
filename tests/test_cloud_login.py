@@ -1,4 +1,4 @@
-"""hOn's current sign-in and when the app uses it, against a local stand-in for hOn.
+"""How the app signs in to hOn, against a local stand-in for hOn.
 
 The stand-in listens on this computer and every hOn address points to it. A request to
 anywhere else is stopped before it is sent and fails the test.
@@ -17,7 +17,6 @@ import aiohttp
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from pyhon import const
-from pyhon.connection.api import HonAPI
 from pyhon.exceptions import HonAuthenticationError
 from yarl import URL
 
@@ -25,7 +24,7 @@ from room_ac_control import cloud_login, cloud_timers, weather
 from room_ac_control.ac_model import SessionError
 from room_ac_control.cloud_login import CODE_NEEDED, ENDED, LIMITED, NO_LIST, REFUSED, CloudAPI, SignInLimits
 from room_ac_control.controller import ControlError, Controller
-from room_ac_control.diagnostics import diagnostics, quiet_library_logs
+from room_ac_control.diagnostics import quiet_library_logs
 from room_ac_control.program_memory import ProgramMemory
 from room_ac_control.secure_state import SecureState
 from room_ac_control.translations import PORTUGUESE
@@ -99,8 +98,6 @@ class FakeHon:
             if not self.refresh_works or body["session_id"] not in self.sessions:
                 return web.json_response({"code": "AUTH-SESSION-NOT-FOUND"}, status=401)
             return self.issue(self.newest if self.refresh_same_id else None)
-        if path.startswith("/services/"):  # The older sign-in page is gone.
-            return web.Response(status=404, text="Not found")
         known = self.valid_cognito is None or request.headers.get("cognito-token") in self.valid_cognito
         if (
             self.refuse_everything
@@ -129,7 +126,6 @@ class FakeHonCase(unittest.IsolatedAsyncioTestCase):
         self.addAsyncCleanup(server.close)
         address = str(server.make_url("")).rstrip("/")
         self.replace(const, "API_URL", address)
-        self.replace(const, "AUTH_API", address)
         self.replace(cloud_timers, "BASE", address + "/cron/v1/air-conditioner")
         self.replace(weather, "URLS", (address + "/commands/v1/weather",))
         outside, send = [], aiohttp.ClientSession._request
@@ -444,99 +440,39 @@ class ConnectTests(FakeHonCase):
         self.addAsyncCleanup(controller.close)
         return controller
 
-    async def test_the_current_sign_in_takes_over_when_the_older_one_fails(self):
+    async def test_signing_in_connects_and_the_next_start_continues_the_session(self):
         controller = self.controller()
         snapshots = await controller.connect(EMAIL, PASSWORD)
         self.assertEqual([snapshot["mode"] for snapshot in snapshots], ["Dry"])
         self.assertEqual(controller.session_id, "session-1")
         self.assertEqual(self.hon.count("/authorize"), 1)
-        self.assertIn("older_sign_in_failed", [event["event"] for event in diagnostics.report()["events"]])
-
-    async def test_the_current_sign_in_takes_over_when_the_older_one_lists_nothing(self):
-        async def nothing(api):
-            return []
-
-        with patch.object(HonAPI, "load_appliances", nothing):
-            controller = self.controller()
-            await controller.connect(EMAIL, PASSWORD)
-        self.assertEqual(controller.session_id, "session-1")
-
-    async def test_a_working_older_sign_in_is_left_alone(self):
-        async def older(api):
-            return [{"applianceTypeName": "WM"}]
-
-        with patch.object(HonAPI, "load_appliances", older), self.assertRaisesRegex(ControlError, "No AC found"):
-            await self.controller().connect(EMAIL, PASSWORD)
-        self.assertEqual(self.hon.calls, [])
-
-    async def test_choosing_the_new_sign_in_skips_the_older_one(self):
-        controller = self.controller()
-        await controller.connect(EMAIL, PASSWORD, current_first=True)
-        self.assertEqual(controller.session_id, "session-1")
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (0, 1))
         self.hon.calls.clear()
-        # The next start continues the session without the password.
-        await self.controller().connect(EMAIL, PASSWORD, "session-1", current_first=True)
+        await self.controller().connect(EMAIL, PASSWORD, "session-1")
         self.assertEqual(self.hon.calls[0], "/ciam/refresh")
-        self.assertEqual(self.hon.count("/authorize") + self.hon.count("/expid_Login"), 0)
+        self.assertEqual(self.hon.count("/authorize"), 0)
 
-    async def test_choosing_the_older_sign_in_uses_it_even_with_a_saved_session(self):
-        async def older(api):
-            return [{"applianceTypeName": "WM"}]
+    async def test_nothing_else_is_tried_when_the_sign_in_is_down(self):
+        self.hon.authorize = (503, "")
+        with self.assertRaises(ConnectionError):
+            await self.controller().connect(EMAIL, PASSWORD)
+        self.assertEqual(self.hon.calls, ["/ciam/authorize"])
 
-        with patch.object(HonAPI, "load_appliances", older), self.assertRaisesRegex(ControlError, "No AC found"):
-            await self.controller().connect(EMAIL, PASSWORD, "session-1")
-        self.assertEqual(self.hon.calls, [])
-
-    async def test_when_the_chosen_older_sign_in_fails_the_saved_session_continues(self):
-        await self.controller().connect(EMAIL, PASSWORD)
-        self.hon.calls.clear()
-        controller = self.controller()
-        await controller.connect(EMAIL, PASSWORD, "session-1")
-        self.assertEqual(controller.session_id, "session-1")
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (1, 0))
-
-    async def test_a_password_the_new_sign_in_refuses_is_not_tried_on_the_older_one(self):
-        with self.assertRaises(HonAuthenticationError):
-            await self.controller().connect(EMAIL, "wrong", current_first=True)
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (0, 1))
+    async def test_an_account_without_an_ac_says_so(self):
+        self.hon.list_answer = {"modules": {"applianceList": {"payload": {"appliances": []}}}}
+        with self.assertRaisesRegex(ControlError, "No AC found"):
+            await self.controller().connect(EMAIL, PASSWORD)
 
     async def test_trying_again_after_a_failed_list_continues_the_session(self):
         self.hon.list_answer = {"modules": {"applianceList": {"success": False}}}
         controller = self.controller()
         for _ in range(3):
             with self.assertRaises(ControlError):
-                await controller.connect(EMAIL, PASSWORD, current_first=True)
+                await controller.connect(EMAIL, PASSWORD)
         self.hon.list_answer = None
-        await controller.connect(EMAIL, PASSWORD, current_first=True)
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (0, 1))
+        await controller.connect(EMAIL, PASSWORD)
+        self.assertEqual(self.hon.count("/authorize"), 1)
         with self.assertRaises(HonAuthenticationError):  # Another password is not let in by it.
             await controller.connect(EMAIL, "wrong")
-
-    async def test_trying_the_older_sign_in_again_gives_the_new_one_the_password_once(self):
-        self.hon.list_answer = {"modules": {"applianceList": {"success": False}}}
-        controller = self.controller()
-        for _ in range(3):
-            with self.assertRaises(ControlError):
-                await controller.connect(EMAIL, PASSWORD)
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (3, 1))
-
-    async def test_the_older_sign_in_still_helps_when_the_current_one_is_down(self):
-        async def older(api):
-            return [fixture("appliance_data")] if type(api) is HonAPI else await current(api)
-
-        current = CloudAPI.load_appliances
-        self.hon.refresh_status = 503
-        controller = self.controller()
-        with patch.object(HonAPI, "load_appliances", older):
-            _, appliances = await self.signed_in(controller, "session-1")
-        self.assertIn("new_sign_in_failed", [event["event"] for event in diagnostics.report()["events"]])
-        self.assertEqual(len(appliances), 1)
-        self.assertEqual(self.hon.count("/authorize"), 0)
-
-    async def signed_in(self, controller, session_id):
-        controller.session = aiohttp.ClientSession()
-        return await controller.sign_in(EMAIL, PASSWORD, session_id, current_first=True)
 
     async def test_a_pause_survives_a_restart(self):
         state = SecureState(persistent=False)
@@ -547,7 +483,7 @@ class ConnectTests(FakeHonCase):
             with self.assertRaises(ControlError) as caught:
                 await controller.connect(EMAIL, PASSWORD)
             self.assertEqual(str(caught.exception), LIMITED)
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (1, 1))
+        self.assertEqual(self.hon.count("/authorize"), 1)
         state.data["sign_in_pause"] = 1.0  # Over.
         self.assertEqual(state.sign_in_pause(), 0)
 
@@ -577,8 +513,8 @@ class ConnectTests(FakeHonCase):
             with self.assertRaises(ControlError) as caught:
                 await controller.connect(EMAIL, PASSWORD)
             self.assertEqual(str(caught.exception), LIMITED)
-        # Neither sign-in gets the password while hOn asks for a pause.
-        self.assertEqual((self.hon.count("/expid_Login"), self.hon.count("/authorize")), (1, 1))
+        # The password is not sent again while hOn asks for a pause.
+        self.assertEqual(self.hon.count("/authorize"), 1)
 
 
 class SavedSessionTests(unittest.TestCase):
@@ -594,33 +530,12 @@ class SavedSessionTests(unittest.TestCase):
             self.assertEqual(SecureState(path).session_id(), "session-later")
             state.save_session("other@example.test", "session-other")
             self.assertEqual(state.session_id(), "session-later")
-            state.save_credentials(EMAIL, PASSWORD)  # The older sign-in worked again.
+            state.save_credentials(EMAIL, PASSWORD)
             self.assertEqual(SecureState(path).session_id(), "")
             state.save_credentials(EMAIL, PASSWORD, "session-fixture")
             state.forget_credentials()
             state.save_session(EMAIL, "session-late")  # Signed out: nothing is saved again.
             self.assertEqual(SecureState(path).session_id(), "")
-
-
-class PreferenceTests(unittest.TestCase):
-    def test_the_choice_is_kept_after_a_restart_and_after_signing_out(self):
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "state.dpapi"
-            state = SecureState(path)
-            self.assertFalse(state.current_sign_in())  # The older one unless chosen.
-            state.save_current_sign_in(True)
-            state.save_credentials(EMAIL, PASSWORD, "session-fixture")
-            state.forget_credentials()
-            self.assertTrue(SecureState(path).current_sign_in())
-            state.save_current_sign_in(False)
-            self.assertFalse(SecureState(path).current_sign_in())
-
-    def test_odd_values_are_not_a_choice(self):
-        state = SecureState(persistent=False)
-        with self.assertRaises(ValueError):
-            state.save_current_sign_in("yes")
-        state.data["current_sign_in"] = "yes"
-        self.assertFalse(state.current_sign_in())
 
 
 class InterfaceTests(unittest.TestCase):

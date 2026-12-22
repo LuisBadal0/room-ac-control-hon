@@ -78,8 +78,6 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.notifications = self.storage.notifications()
         self.last_seen = {}
         self.own_change_until = {}
-        # Whether hOn's new sign-in goes first, instead of the older one, at the next sign-in.
-        self.current_sign_in = self.storage.current_sign_in()
         if enable_tray and not demo:
             try:
                 from ..tray import SystemTray

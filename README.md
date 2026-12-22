@@ -69,7 +69,7 @@ Windows 10/11 x64, an hOn email/password account, and internet access on both th
 
 Social-provider login is not supported. Features available only on a physical remote or absent from the cloud service's API cannot be exposed here. Cloud/network delays can affect when reported changes appear. Confirm refreshed status after a command timeout before retrying.
 
-Remember me is off by default for new sign-ins. Enabling it saves your actual hOn email and password, encrypted with Windows DPAPI in `%LOCALAPPDATA%\RoomACControl\state.dpapi`. Programs running as your Windows user can decrypt them. Existing remembered accounts keep automatic sign-in; Sign out removes saved credentials. Your password is passed to the third-party pyhOn authentication library; session tokens stay in memory. If hOn's older sign-in fails, or you choose the new one in **Settings › Sign-in**, the app uses the sign-in of the current hOn app and Remember me also saves that session's id, encrypted. No telemetry, local web server or router port forwarding is used. See [Security and privacy](SECURITY.md).
+Remember me is off by default for new sign-ins. Enabling it saves your actual hOn email and password, encrypted with Windows DPAPI in `%LOCALAPPDATA%\RoomACControl\state.dpapi`. Programs running as your Windows user can decrypt them. Existing remembered accounts keep automatic sign-in; Sign out removes saved credentials. The app signs in the way the current hOn app does. Session tokens stay in memory, and Remember me also saves the session's id, encrypted. No telemetry, local web server or router port forwarding is used. See [Security and privacy](SECURITY.md).
 
 ## Project layout
 
