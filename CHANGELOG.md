@@ -10,6 +10,14 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+### Changed
+
+- Room AC Control always signs in the way the current hOn app does. If you use Remember me, the first start after this update may send your saved password once; after that it continues the session.
+
+### Removed
+
+- hOn's older sign-in, and the **Settings › Sign-in** switch that chose between the two. If hOn's sign-in cannot be reached, the app says so instead of trying the older one.
+
 ## [0.15.0] - 2026-12-19
 
 ### Added

@@ -1,4 +1,4 @@
-"""hOn's current sign-in, used when the older one that pyhOn implements stops working.
+"""How the app signs in to hOn: as the current hOn app does, not with pyhOn's older sign-in.
 
 The protocol was checked against hOn 2.32.11: /ciam/authorize takes the password once,
 /ciam/token returns the tokens and /ciam/refresh renews them with the session id.
@@ -228,7 +228,7 @@ class CloudSession:
 
 
 class CloudConnection(HonConnectionHandler):
-    """pyhOn's connection with the current sign-in. A refused request is sent once more."""
+    """pyhOn's connection with this sign-in. A refused request is sent once more."""
 
     def __init__(self, email, password, session, limits, session_id="", on_session=None):
         super().__init__(email, password, session=session)
@@ -259,7 +259,7 @@ class CloudConnection(HonConnectionHandler):
 
 
 class CloudAPI(HonAPI):
-    """pyhOn's API over the current sign-in and appliance list."""
+    """pyhOn's API over this sign-in and hOn's current appliance list."""
 
     def __init__(self, email, password, session, limits, session_id="", on_session=None):
         super().__init__(email, password, session=session)

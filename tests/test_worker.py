@@ -13,6 +13,7 @@ from pyhon.exceptions import HonAuthenticationError
 from room_ac_control import worker as worker_module
 from room_ac_control.ac_model import SessionError
 from room_ac_control.controller import ControlError
+from room_ac_control.diagnostics import Diagnostics
 from room_ac_control.worker import BUSY, Worker, degrees
 
 
@@ -143,6 +144,13 @@ class WorkerTests(unittest.TestCase):
         error = self.result(fails(TimeoutError()), "login")[2]
         self.assertIn("Signing in took too long", error)
         self.assertGreater(worker_module.TIMEOUTS["login"], worker_module.TIMEOUT)
+
+    def test_diagnostics_tell_a_failed_sign_in_from_other_operations(self):
+        with patch.object(worker_module, "diagnostics", Diagnostics()) as recorded:
+            self.result(fails(SessionError("Fixture message.")), "login")
+            self.result(fails(SessionError("Fixture message.")), "refresh")
+        events = [(event["event"], event["error"]) for event in recorded.report()["events"]]
+        self.assertEqual(events, [("sign_in_failed", "SessionError"), ("cloud_operation_failed", "SessionError")])
 
     def test_operations_run_one_at_a_time_in_order(self):
         for number in range(5):

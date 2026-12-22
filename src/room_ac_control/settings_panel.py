@@ -135,16 +135,6 @@ class SettingsPanel:
         y += 44 + 14
         aa_line(c, 18, y, WIDTH - 18, y, fill=C.TRACK)
         y += 14
-        # Which of hOn's two sign-ins to use.
-        section_label(c, 18, y + 6, "Sign-in")
-        y += 20
-        text(18, y + 14, tr(c, "Use hOn's new sign-in"), -13, weight="semibold")
-        text(18, y + 33, tr(c, "Off: the older one. Used at the next sign-in"), -11, C.MUTED)
-        switch(c, WIDTH - 58, y + 8, self.app.current_sign_in, tone)
-        self.regions.append(((18, y, WIDTH - 18, y + 44), self.toggle_sign_in))
-        y += 44 + 14
-        aa_line(c, 18, y, WIDTH - 18, y, fill=C.TRACK)
-        y += 14
         # Updates.
         section_label(c, 18, y + 6, "Updates")
         y += 22
@@ -275,10 +265,6 @@ class SettingsPanel:
 
     def toggle_notifications(self):
         self.app.set_notifications(not self.app.notifications)
-        self.draw()
-
-    def toggle_sign_in(self):
-        self.app.set_current_sign_in(not self.app.current_sign_in)
         self.draw()
 
     def toggle_automatic(self):
