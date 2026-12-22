@@ -10,6 +10,8 @@ that version and date, and starts a new, empty **Unreleased** section above it.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-22
+
 ### Changed
 
 - Room AC Control always signs in the way the current hOn app does. If you use Remember me, the first start after this update may send your saved password once; after that it continues the session.
