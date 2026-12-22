@@ -80,7 +80,7 @@ On a `fix/` branch, the new or changed test must fail without the fix. If you di
 not see it fail before writing the fix, undo only the source change:
 
 ```
-git diff origin/main --output=<scratchpad>/fix.patch -- src
+git diff --merge-base origin/main --binary --output=<scratchpad>/fix.patch -- src
 git apply -R <scratchpad>/fix.patch
 ```
 

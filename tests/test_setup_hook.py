@@ -18,8 +18,14 @@ INSTALL = "python tools/install_dependencies.py --dev"
 
 # Stands in for the environment's Python: records its arguments and fails when asked to.
 PYTHON = """#!/bin/bash
+[ "$*" != "-m pip --version" ] || exit 0
 echo "python $*" >> calls
 [ ! -f broken ] || { echo "Could not reach pypi.org"; exit 1; }
+"""
+# What an interrupted `py -3 -m venv .venv` leaves: Python without pip.
+UNFINISHED = """#!/bin/bash
+echo "No module named pip"
+exit 1
 """
 # Stands in for `py`: creates .venv as `py -3 -m venv .venv` does.
 LAUNCHER = """#!/bin/bash
@@ -74,11 +80,18 @@ class SetupHookTest(unittest.TestCase):
         self.assertEqual(calls, [INSTALL])
         self.assertEqual(output, "")
 
+    def test_an_unfinished_environment_is_completed(self):
+        self.write(".venv/Scripts/python.exe", UNFINISHED)
+        output, calls = self.run_hook()
+        self.assertEqual(calls, ["py -3 -m venv .venv", INSTALL])
+        self.assertEqual(output, "")
+
     def test_without_python_the_agent_is_told_how_to_prepare(self):
+        """With the documented commands, which run in PowerShell too."""
         output, calls = self.run_hook(launcher=False)
         self.assertEqual(calls, [])
-        self.assertIn("py -3 -m venv .venv", output)
-        self.assertIn(".venv/Scripts/python.exe tools/install_dependencies.py --dev", output)
+        self.assertIn(r".\tools\Setup.ps1", output)
+        self.assertIn(r".venv\Scripts\python.exe tools/install_dependencies.py --dev", output)
 
     def test_a_failed_install_is_reported_with_its_output(self):
         self.write("broken", "")

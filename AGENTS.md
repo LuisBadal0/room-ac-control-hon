@@ -55,7 +55,8 @@
   `.claude/hooks/run-checks.sh` runs ruff, mypy and the unit tests before the
   agent stops with uncommitted changes or commits it hasn't pushed, sending it
   back if they fail. Codex asks to trust the hooks the first time (`/hooks`).
-  Reading secrets and force-pushing are denied in `.claude/settings.json`.
+  `.claude/settings.json` also denies Claude the usual ways to force-push; never
+  force-push in another way either.
 
 ## Project
 
