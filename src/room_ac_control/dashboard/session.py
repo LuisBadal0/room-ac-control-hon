@@ -39,20 +39,20 @@ class SessionMixin:
         self.status.set("Signing in with your saved account…" if automatic else "Connecting to the cloud service…")
 
         def done(devices):
-            persistence_error = False
+            remember = self.remember_account.get()
             try:
-                if self.remember_account.get():
+                if remember:
                     self.storage.save_credentials(email, password, self.worker.controller.session_id)
                 else:
                     self.storage.forget_credentials()
             except OSError as error:
                 diagnostics.record("credential_save_failed", error)
-                persistence_error = True
-            updated = self.update_notice  # Goes first: a failed save is said again next time, this is not.
+                self.notices.append(
+                    "Connected, but Windows could not save the encrypted sign-in."
+                    if remember
+                    else "Could not remove saved sign-in. Check access to the app's data folder."
+                )
             self.connected(devices)
-            if persistence_error and not updated:
-                self.root.update_idletasks()  # Messages only show once the dashboard itself does.
-                self.status.set("Connected, but Windows could not save the encrypted sign-in.")
 
         def failed(error):
             self.login_view.set_loading(False)
@@ -85,11 +85,15 @@ class SessionMixin:
         )
         self.schedule_auto()
 
-    def show_update_notice(self):
-        """Say how the last update went, once the dashboard is on screen to show it."""
-        if self.update_notice:
-            self.status.set(self.update_notice)
-            self.update_notice = None
+    NOTICE_MS = 6000  # As long as a toast stays.
+
+    def show_notices(self):
+        """Show the waiting messages one after the other, once the dashboard is on screen."""
+        if self.closing or not self.notices or not self.panel.winfo_ismapped():
+            return
+        self.status.set(self.notices.pop(0))
+        if self.notices:
+            self.root.after(self.NOTICE_MS, self.show_notices)
 
     def logout(self):
         if self.busy:

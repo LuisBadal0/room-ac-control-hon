@@ -67,7 +67,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.schedules_view = None
         self.updates_view = None
         self.update_job = None
-        self.update_notice = None
+        self.notices = []  # Messages that wait for the dashboard to be on screen.
         self.instance = None  # The single-instance lock, set by main().
         self.worker = Worker(memory=self.memory)
         self.tray = None
@@ -125,7 +125,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.updater.listen(self.updates_changed)
         if location is not None:
             try:
-                self.update_notice = updates.finish(location, __version__)
+                if outcome := updates.finish(location, __version__):
+                    self.notices.append(outcome)
             except OSError as error:
                 diagnostics.record("update_failed", error)
         self.content = ttk.Frame(root)
@@ -138,7 +139,7 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.login_frame = self.login_view.frame
         self.login_frame.pack(fill="x", pady=(5, 0))
         self.panel = ttk.Frame(self.body)
-        self.panel.bind("<Map>", lambda event: self.show_update_notice())
+        self.panel.bind("<Map>", lambda event: self.show_notices())
         top = ttk.Frame(self.panel)
         top.pack(fill="x", pady=(0, 4))
         self.power_button = PowerButton(top, self.toggle_power)
@@ -206,8 +207,8 @@ class App(SessionMixin, StatusMixin, WindowMixin, PreferencesMixin, CanvasMixin,
         self.poll_job = root.after(100, self.poll)
         if not demo:
             root.after(200, self.auto_sign_in)
-        if self.update_notice:
-            self.status.set(self.update_notice)
+        if self.notices:
+            self.status.set(self.notices[0])
         if self.updater.supported:
             self.update_job = root.after(updates.FIRST_CHECK_MS, self.auto_check_updates)
 

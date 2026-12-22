@@ -3,6 +3,7 @@
 import queue
 import sys
 import tempfile
+import time
 import tkinter as tk
 from pathlib import Path
 
@@ -53,50 +54,65 @@ with tempfile.TemporaryDirectory() as directory:
     app.memory.use_account("sample@example.test")
     submissions[-1][0]([demo_device()])
     assert app.storage.credentials() is not None
-    # A sign-in saves the session hOn gave it. One that cannot be saved, and how the last update
-    # went, show as the dashboard opens.
+    # A sign-in saves the session hOn gave it. How the last update went, and a saved sign-in that
+    # could not be written or removed, show one after the other as the dashboard opens.
     root.deiconify()
-    save = app.storage.save_credentials
+    app.worker.controller.api = type("Api", (), {"auth": type("Auth", (), {"session_id": "session-fixture"})})
+    app.NOTICE_MS = 300
+    save, forget = app.storage.save_credentials, app.storage.forget_credentials
+    updated = "Updated to version 1.2.3."
+    unsaved = "Connected, but Windows could not save the encrypted sign-in."
+    kept = "Could not remove saved sign-in. Check access to the app's data folder."
 
-    def cannot_save(*args):
+    def fails(*args):
         raise OSError("disk full")
 
-    updated = "Updated to version 1.2.3."
-    for saving, update, notice in (
-        (save, None, ""),
-        (cannot_save, None, "could not save the encrypted sign-in"),
-        (save, updated, updated),
-        (cannot_save, updated, updated),  # Only the update's outcome is never said again.
+    def reconnect(hide=None):
+        app.toast.hide()
+        app.panel.pack_forget()
+        if hide:
+            hide()
+        root.update()
+        app.sign_in("sample@example.test", "fake-desktop-test-password")
+        submissions[-1][0]([demo_device()])
+        root.update()
+
+    def shown():
+        """The messages that appear, in order, until none waits."""
+        messages, deadline = [], time.monotonic() + 5
+        while time.monotonic() < deadline:
+            root.update()
+            text = app.toast.label.cget("text") if app.toast.label.winfo_ismapped() else ""
+            if text and text not in messages:
+                messages.append(text)
+            if not app.notices:
+                return messages
+            time.sleep(0.01)
+        raise AssertionError((messages, app.notices))
+
+    for remember, waiting, expected in (
+        (True, [], []),
+        (True, [updated], [updated]),
+        ("fails", [], [unsaved]),
+        ("fails", [updated], [updated, unsaved]),
+        (False, [updated], [updated, kept]),
     ):
-        app.update_notice = update
-        app.toast.hide()
-        app.panel.pack_forget()
-        root.update()
-        app.worker.controller.api = type("Api", (), {"auth": type("Auth", (), {"session_id": "session-fixture"})})
-        app.storage.save_credentials = saving
-        app.sign_in("sample@example.test", "fake-desktop-test-password")
-        submissions[-1][0]([demo_device()])
-        root.update()
-        assert notice in app.status.get(), app.status.get()
-        assert bool(app.toast.label.winfo_ismapped()) == bool(notice), notice
-        assert app.update_notice is None  # Said once.
+        app.storage.save_credentials = fails if remember == "fails" else save
+        app.storage.forget_credentials = fails
+        app.remember_account.set(bool(remember))
+        app.notices = list(waiting)
+        reconnect()
+        assert shown() == expected, (remember, waiting)
         assert app.storage.session_id() == "session-fixture"
-    app.storage.save_credentials = save
-    # It waits for a window that is minimized, or in the notification area, when sign-in ends.
+    app.storage.save_credentials, app.storage.forget_credentials = save, forget
+    app.remember_account.set(True)
+    # They wait for a window that is minimized, or in the notification area, when sign-in ends.
     for hide in (root.iconify, root.withdraw):
-        app.toast.hide()
-        app.panel.pack_forget()
-        app.update_notice = updated
-        hide()
-        root.update()
-        app.sign_in("sample@example.test", "fake-desktop-test-password")
-        submissions[-1][0]([demo_device()])
-        root.update()
-        assert app.update_notice == updated
+        app.notices = [updated]
+        reconnect(hide)
+        assert app.notices == [updated]
         root.deiconify()
-        root.update()
-        assert app.update_notice is None and app.status.get() == updated, app.status.get()
-        assert app.toast.label.winfo_ismapped()
+        assert shown() == [updated]
     root.withdraw()
     app.worker.controller.api = None
     app.close()
