@@ -6,7 +6,7 @@
 # needs them; cloud environments cache files, not running processes.
 #
 # A new worktree has no .venv, and the other hooks need it, so this creates it first
-# (under a minute). Everything stays in .venv, which Git ignores.
+# (about a minute). Everything stays in .venv, which Git ignores.
 set -u
 
 SETUP_COMMAND="{ [ -x .venv/Scripts/python.exe ] || py -3 -m venv .venv; } && .venv/Scripts/python.exe tools/install_dependencies.py --dev"

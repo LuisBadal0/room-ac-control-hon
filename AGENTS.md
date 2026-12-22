@@ -12,9 +12,9 @@
   titled `Release x.y.z (vx.y.z)`, bumps the four version files (below) and
   renames **Unreleased** to `[x.y.z] - YYYY-MM-DD`, with a new, empty
   **Unreleased** above it. Merging it builds; after the owner approves the
-  `release` environment run, CI signs the update manifests and publishes the
-  release, with the notes from `tools/release_notes.py` (checked by
-  `tests/test_version.py`).
+  `release` environment run, CI signs the update manifest (`update-v2.json`)
+  and publishes the release, with the notes from `tools/release_notes.py`
+  (checked by `tests/test_version.py`).
 - Never commit secrets, account data or build output.
 - Keep credentials, account data, generated runtimes and local previews out of
   Git. Keep real secrets outside the project folder. The deny rules in
@@ -87,8 +87,9 @@ CI measures coverage over the unit tests and smoke checks together and fails
 below `fail_under` in `pyproject.toml` (see CONTRIBUTING.md for the local
 commands). To measure it locally, run both suites under coverage and combine
 them: `.venv\Scripts\python.exe -m coverage run -m unittest discover -s tests`,
-`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`, `coverage combine`
-and `coverage report`.
+`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`,
+`.venv\Scripts\python.exe -m coverage combine` and
+`.venv\Scripts\python.exe -m coverage report`.
 
 Update a locked Python dependency with
 `.venv\Scripts\python.exe tools/update_lock.py <name>==<version>`;

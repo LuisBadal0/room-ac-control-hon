@@ -31,8 +31,9 @@ user's saved account.
 
 To measure test coverage, run both suites under coverage and combine them:
 `.venv\Scripts\python.exe -m coverage run -m unittest discover -s tests`, then
-`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`, `coverage combine`
-and `coverage report`. CI does the same and fails below the `fail_under` value in
+`.venv\Scripts\python.exe -m coverage run tests/run_smoke.py`,
+`.venv\Scripts\python.exe -m coverage combine` and
+`.venv\Scripts\python.exe -m coverage report`. CI does the same and fails below the `fail_under` value in
 `pyproject.toml`.
 
 `tests/test_pyhon_contract.py` runs a public, anonymized hOn archive
@@ -160,7 +161,7 @@ does the rest:
   **Unreleased** above it.
 
 Merging it publishes one release with all of those changes, once the maintainer
-approves the `release` environment run, which signs the update manifests and
+approves the `release` environment run, which signs the update manifest and
 publishes. CI turns the section into the GitHub release notes
 (`tools/release_notes.py`), followed by GitHub's list of merged pull requests.
 The build fails if the current version has no dated section with at least one
