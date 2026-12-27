@@ -908,7 +908,8 @@ class InstalledCopyTests(unittest.TestCase):
                 self.updates.mkdir(exist_ok=True)
                 installer.write_bytes(b"installer")
                 (self.updates / "install.log").write_text("log")
-                app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1.5)"])
+                # The wait for the app is the same whatever the installer answers, so one case has an app to wait for.
+                app = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(1.5)"]) if code == "0" else None
                 started = time.monotonic()
                 helper = updates.launch_installer_helper(
                     self.location,
@@ -917,13 +918,14 @@ class InstalledCopyTests(unittest.TestCase):
                     "9.9.9",
                     hashlib.sha256(b"installer").hexdigest().upper(),  # certutil prints lower case.
                     folder=self.updates,
-                    pid=app.pid,
+                    pid=app.pid if app else 99999999,
                     popen=subprocess.Popen,
                     extra={"UPDATE_LAUNCH": "0", "UPDATE_FAKE_EXIT": code},
                 )
                 self.assertEqual(helper.wait(timeout=60), 0 if code in {"0", "3010"} else 1)
-                app.wait()
-                self.assertGreaterEqual(time.monotonic() - started, 1.0)  # It waited for the app to exit.
+                if app:
+                    app.wait()
+                    self.assertGreaterEqual(time.monotonic() - started, 1.0)  # It waited for the app to exit.
                 message = updates.finish(self.location, "9.9.9", self.updates)
                 self.assertIn(expected, message)
                 if code == "1618":
@@ -1024,12 +1026,14 @@ class PreferenceAndLanguageTests(unittest.TestCase):
     def test_every_update_message_is_translated(self):
         import ast
 
-        source = (Path(__file__).resolve().parents[1] / "src" / "room_ac_control" / "updates.py").read_text(
-            encoding="utf-8"
-        )
-        for node in ast.walk(ast.parse(source)):
-            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "UpdateError":
-                self.assertIn(node.args[0].value, PORTUGUESE)
+        messages = [
+            node.args[0].value
+            for path in (Path(__file__).resolve().parents[1] / "src" / "room_ac_control").glob("update*.py")
+            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+            if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "UpdateError"
+        ]
+        self.assertTrue(messages)  # The search still finds them if the code moves again.
+        self.assertEqual([text for text in messages if text not in PORTUGUESE], [])
         from room_ac_control.updates_view import UpdatesView
 
         portuguese = Translator("pt-PT")

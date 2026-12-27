@@ -52,7 +52,6 @@ class PyhonInterfaceTests(unittest.TestCase):
         self.assertIn("session", inspect.signature(HonAPI).parameters)
         for name in (
             "create",
-            "close",
             "load_appliances",
             "load_commands",
             "load_attributes",

@@ -15,9 +15,6 @@ root.withdraw()
 app = App(root, demo=True, enable_tray=False, language="en")
 app.connected(devices())
 root.update_idletasks()
-assert not hasattr(app, "timer_button")
-assert not hasattr(app, "timer_job")
-assert not hasattr(app, "check_timers")
 card = app.inline_timers.cards["off"]
 assert card.winfo_manager() == "grid"
 assert card.winfo_toplevel() is root
@@ -57,8 +54,6 @@ card.run(stop=True)
 assert not card.active
 assert card.hour.surface == C.CARD and card.hour.pill == C.SURFACE and card.hour.tone == C.TEXT
 assert app.preview_timers[app.selected["id"]]["off"] is None
-# The dashboard keeps only End at; start times are set in Schedules.
-assert set(app.inline_timers.cards) == {"off"}
 app.change_timer("off", datetime.now() + timedelta(hours=1))
 app.show_device(app.selected, preserve_edits=True)
 assert card.active

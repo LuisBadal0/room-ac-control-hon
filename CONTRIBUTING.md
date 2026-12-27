@@ -186,7 +186,12 @@ are per-user and leave your saved settings alone.
 ## CI
 
 CI is active in `.github/workflows/windows.yml`. Pull requests run the offline
-checks and portable Windows build. Workflow changes require GitHub workflow
+checks (`tests`) and the Windows packaging (`package`) at the same time, then
+try the new installers on a clean computer (`installer-update`). The `build`
+check, which `main` requires, passes only when `tests` and `package` both
+passed. Both pin the exact Python version the app ships with. `installer-update`
+uses the 3.13 already on the runner, which starts about 45 seconds sooner.
+Workflow changes require GitHub workflow
 permissions; actions must remain pinned to full upstream commit SHAs.
 
 ## What not to commit

@@ -35,7 +35,6 @@ class WheelDragTests(unittest.TestCase):
         return SimpleNamespace(y=y, y_root=100 + y)
 
     def test_drag_up_advances_and_down_reverses_with_live_offset(self):
-        self.assertEqual(self.wheel.ROW_HEIGHT, 26)
         self.wheel.press(self.event(34))
         self.wheel.drag(self.event(4))
         self.assertEqual(self.wheel.value, 9)

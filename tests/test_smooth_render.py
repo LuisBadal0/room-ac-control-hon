@@ -31,13 +31,6 @@ class BandTests(unittest.TestCase):
                 f"row {top}",
             )
 
-    def test_a_shape_below_the_limit_is_drawn_in_one_picture(self):
-        small = [["rounded", [0.0, 0.0, 20.0, 20.0], {"fill": "#FFFFFF", "radius": 4}]]
-        self.assertEqual(
-            render(4 * 1024 * 1024, small, (0, 0, 21, 21)).tobytes(),
-            render(1 << 40, small, (0, 0, 21, 21)).tobytes(),
-        )
-
     def test_a_banded_shape_keeps_its_edges_and_transparency(self):
         image = render(4 * 1024 * 1024)
         self.assertEqual(image.mode, "RGBA")

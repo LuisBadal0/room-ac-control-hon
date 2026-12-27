@@ -58,3 +58,6 @@ target/
 .claude/settings.local.json
 .cache/
 coverage/
+
+# Scratch files of tests/test_ruff_hook.py, left behind when a run is killed.
+tests/_hook_*_tmp.py

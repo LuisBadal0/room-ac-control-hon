@@ -1,6 +1,7 @@
 """The PostToolUse hook formats Python files edited by Claude Code or Codex."""
 
 import json
+import os
 import subprocess
 import sys
 import unittest
@@ -31,20 +32,21 @@ class RuffHookTest(unittest.TestCase):
             path.unlink(missing_ok=True)
 
     def scratch(self, name):
-        path = ROOT / "tests" / name
+        # The process id keeps two runs in one checkout from sharing a file.
+        path = ROOT / "tests" / f"_hook_{name}_{os.getpid()}_tmp.py"
         path.write_text(UNFORMATTED, encoding="utf-8")
         self.files.append(path)
         return path
 
     def test_formats_the_file_claude_code_edits(self):
-        path = self.scratch("_hook_claude_tmp.py")
+        path = self.scratch("claude")
         result = run_hook({"tool_name": "Edit", "tool_input": {"file_path": str(path)}})
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(path.read_text(encoding="utf-8"), FORMATTED)
 
     def test_formats_the_files_a_codex_patch_adds_and_updates(self):
-        added = self.scratch("_hook_codex_added_tmp.py")
-        updated = self.scratch("_hook_codex_updated_tmp.py")
+        added = self.scratch("codex_added")
+        updated = self.scratch("codex_updated")
         patch = (
             "*** Begin Patch\n"
             f"*** Add File: {added.name}\n+x\n"

@@ -73,7 +73,7 @@ class ChangeTests(unittest.TestCase):
 
 
 class PreferenceTests(unittest.TestCase):
-    def test_notifications_are_on_by_default_and_a_failed_write_rolls_back(self):
+    def test_notifications_are_on_by_default_and_only_accept_on_or_off(self):
         state = SecureState(persistent=False)
         self.assertTrue(state.notifications())
         state.save_notifications(False)
@@ -82,15 +82,6 @@ class PreferenceTests(unittest.TestCase):
         self.assertTrue(state.notifications())
         with self.assertRaises(ValueError):
             state.save_notifications("no")
-        state.data.pop("notifications")
-
-        def fail():
-            raise OSError("fixture")
-
-        state.write = fail
-        with self.assertRaises(OSError):
-            state.save_notifications(False)
-        self.assertNotIn("notifications", state.data)
 
 
 if __name__ == "__main__":

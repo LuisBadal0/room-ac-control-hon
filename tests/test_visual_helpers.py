@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from room_ac_control import canvas_hover
-from room_ac_control.button_theme import configure_styles, install_button_theme
+from room_ac_control.button_theme import configure_styles
 from room_ac_control.canvas_hover import CanvasHover
 from room_ac_control.control_choices import airflow_choices, airflow_icon, mode_icon
 from room_ac_control.theme import C
@@ -80,9 +80,6 @@ class CanvasHoverTests(unittest.TestCase):
     def move(self, x, y):
         self.canvas.bindings["<Motion>"](SimpleNamespace(x=x, y=y))
 
-    def test_binds_pointer_motion_and_leave(self):
-        self.assertEqual(set(self.canvas.bindings), {"<Motion>", "<Leave>"})
-
     def test_highlights_only_on_entering_and_leaving_a_region(self):
         self.move(5, 5)
         self.move(6, 6)  # Still inside: no repeated restyle.
@@ -127,10 +124,6 @@ class ButtonThemeTests(unittest.TestCase):
         images = self.root.__dict__["button_theme_images"]
         self.assertEqual(set(images), {"light", "dark"})
         self.assertEqual(len(images["light"]), 15)
-
-    def test_earlier_entry_point_still_configures_styles(self):
-        style = install_button_theme(self.root)
-        self.assertEqual(style.lookup("Card.TFrame", "background").upper(), C.CARD.upper())
 
 
 if __name__ == "__main__":

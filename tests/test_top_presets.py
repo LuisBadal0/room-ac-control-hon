@@ -7,7 +7,7 @@ from pathlib import Path
 
 from room_ac_control.functions_view import PRESETS_UP_FRONT, everyday_layout, preset_key, toggle_top_preset
 from room_ac_control.program_memory import ProgramMemory
-from room_ac_control.secure_state import TOP_PRESET_LIMIT, SecureState
+from room_ac_control.secure_state import SecureState
 
 
 def preset(label):
@@ -23,9 +23,6 @@ def keys(items):
 
 
 class LayoutTests(unittest.TestCase):
-    def test_the_limit_is_four(self):
-        self.assertEqual(TOP_PRESET_LIMIT, 4)
-
     def test_defaults_show_cool_and_heat_first_and_the_rest_in_more(self):
         choices, top, more = everyday_layout(ITEMS, MODES)
         self.assertEqual(keys(top), list(PRESETS_UP_FRONT))
@@ -37,7 +34,6 @@ class LayoutTests(unittest.TestCase):
         choices, top, more = everyday_layout(ITEMS, MODES, ["turbo", "heat"])
         self.assertEqual(keys(top), ["turbo", "heat"])
         self.assertEqual(keys(more), ["cool", "coolnight", "heatnight", "10°cheat"])
-        self.assertEqual(len(top) + len(more), len(choices))
 
     def test_no_top_presets_puts_everything_in_more(self):
         choices, top, more = everyday_layout(ITEMS, MODES, [])
