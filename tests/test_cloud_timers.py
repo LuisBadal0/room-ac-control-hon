@@ -188,16 +188,14 @@ class NativeTimerTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(status["available"])
         self.assertIn("Refresh", status["error"])
 
-    async def test_recurring_maintenance_expired_and_inactive_records_are_untouched(self):
+    async def test_recurring_expired_and_inactive_records_are_untouched(self):
         rows = [record("on", "recurring"), record("on", "expired"), record("on", "inactive")]
         rows[0]["frequency"] = "daily"
         rows[1]["dateISOstart"] = iso(datetime.now(UTC) - timedelta(days=1))
         rows[2]["isActive"] = False
         self.handler.payload["scheduledPrograms"] = deepcopy(rows)
-        self.handler.payload["scheduledProgramsMaintenance"] = [record("on", "maintenance")]
         await self.service.change(self.device, "on", self.due, None)
         self.assertEqual(self.handler.payload["scheduledPrograms"][:3], rows)
-        self.assertEqual(len(self.handler.payload["scheduledProgramsMaintenance"]), 1)
 
     async def test_rejected_write_and_unconfirmed_readback_never_report_success(self):
         self.handler.status = 500

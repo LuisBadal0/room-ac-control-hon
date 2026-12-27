@@ -2,6 +2,7 @@
 
 import unittest
 from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock, patch
 
 from room_ac_control.cloud_timers import CloudTimers, iso, select_timers, utc_time
 from room_ac_control.controller import ControlError
@@ -143,7 +144,7 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(conflicts(rows, (7, 0), None, (0,), ignore="repeat-1"), [])  # Editing itself.
 
     def test_next_occurrence_and_hon_start_before_end_rule(self):
-        now = datetime.now().astimezone().replace(second=0, microsecond=0)
+        now = datetime(2026, 1, 7, 12, 30).astimezone()  # Midday, so the windows below stay within one day.
         for days in ((0,), (6,), (2, 4), EVERY_DAY):
             due = next_occurrence(7, 15, days, now)
             self.assertIn(due.weekday(), days)
@@ -154,13 +155,12 @@ class RecordTests(unittest.TestCase):
         # A start later in the cycle than its end moves back one day, as in hOn.
         later = (now + timedelta(hours=2)).replace(minute=0)
         earlier = (now + timedelta(hours=1)).replace(minute=0)
-        if later.date() == earlier.date() == now.date():
-            due = schedule_dates((earlier.hour, 0), (later.hour, 0), EVERY_DAY, now)
-            self.assertLess(due["on"], due["off"])
-            # An overnight window: the start moves back to yesterday, before today's end.
-            due = schedule_dates((later.hour, 0), (earlier.hour, 0), EVERY_DAY, now)
-            self.assertEqual(due["on"].date(), now.date() - timedelta(days=1))
-            self.assertTrue(timedelta(0) < due["off"] - due["on"] < timedelta(days=1))
+        due = schedule_dates((earlier.hour, 0), (later.hour, 0), EVERY_DAY, now)
+        self.assertLess(due["on"], due["off"])
+        # An overnight window: the start moves back to yesterday, before today's end.
+        due = schedule_dates((later.hour, 0), (earlier.hour, 0), EVERY_DAY, now)
+        self.assertEqual(due["on"].date(), now.date() - timedelta(days=1))
+        self.assertTrue(timedelta(0) < due["off"] - due["on"] < timedelta(days=1))
 
     def test_preview_records_round_trip_through_the_list(self):
         record = preview_record("preview-1", (7, 0), (8, 30), (0, 1, 2, 3, 4), {"machMode": "4", "tempSel": "22"})
@@ -275,7 +275,10 @@ class ServiceTests(unittest.IsolatedAsyncioTestCase):
                 await self.service.save(self.device, None, *bad)
         self.assertEqual(self.handler.writes, [])
         self.handler.stale = True
-        with self.assertRaisesRegex(ControlError, "not confirmed"):
+        with (
+            patch("room_ac_control.schedules.asyncio.sleep", new=AsyncMock()),
+            self.assertRaisesRegex(ControlError, "not confirmed"),
+        ):
             await self.service.save(self.device, None, (7, 0), None, (0,))
 
     async def test_one_time_timer_cards_still_ignore_repeating_schedules(self):

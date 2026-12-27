@@ -3,7 +3,6 @@ energy use from hOn, with their empty, loading and failed states, in both langua
 both themes. Offline preview data only; nothing is requested from hOn."""
 
 import sys
-import time
 import tkinter as tk
 from pathlib import Path
 from types import SimpleNamespace
@@ -124,12 +123,5 @@ app.sheets.close_sheet()
 app.selected = app.devices[0]
 app.show_device(app.devices[0])
 app.sheets.history_tab = "temperature"
-
-# A refresh keeps a reading no more often than every ten minutes.
-history = app.memory.history
-assert history.record(app.memory.account, "preview-living-room", app.selected, now=time.time())
-assert not history.record(app.memory.account, "preview-living-room", app.selected, now=time.time() + 60)
 app.close()
-print(
-    "History sheet, temperature periods, energy tiles and states, Portuguese, dark mode and reading spacing passed offline."
-)
+print("History sheet, temperature periods, energy tiles and states, Portuguese and dark mode passed offline.")

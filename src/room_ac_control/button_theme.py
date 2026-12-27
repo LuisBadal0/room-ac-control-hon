@@ -147,8 +147,3 @@ def configure_styles(root):
     root.option_add("*TCombobox*Listbox.selectForeground", C.ON_SOFT)
     _install_buttons(root, style)
     return style
-
-
-def install_button_theme(root, style=None):
-    """Kept for callers of the earlier API."""
-    return configure_styles(root)

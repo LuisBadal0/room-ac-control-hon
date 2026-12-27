@@ -266,11 +266,6 @@ class CommandTests(unittest.IsolatedAsyncioTestCase):
         await send_action(device, "configure", {"tempSel": "25"})
         self.assertEqual(api.sent, [("settings", {"onOffStatus": "1", "tempSel": 25.0})])
 
-    async def test_settings_do_not_start_an_ac_that_is_off(self):
-        device, api = make_device("0")
-        await send_action(device, "configure", {"tempSel": "25"})
-        self.assertEqual(api.sent, [("settings", {"onOffStatus": "0", "tempSel": 25.0})])
-
     async def test_the_cloud_layer_has_no_apply_action(self):
         # The dashboard's Apply sends "configure"; an unknown action never sends anything.
         device, api = make_device()

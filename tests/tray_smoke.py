@@ -2,18 +2,21 @@
 
 Offline preview with a fake tray icon; the app's command method is recorded, not run."""
 
+import ctypes
 import queue
+import re
 import sys
 import tkinter as tk
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from room_ac_control.dashboard import App
 from room_ac_control.demo import devices
 from room_ac_control.smooth import texts as canvas_texts
 from room_ac_control.tray import WM_LBUTTONUP, WM_RBUTTONUP, Icon
-from room_ac_control.tray_menu import WIDTH, place
+from room_ac_control.tray_menu import WIDTH, TrayMenu, place
 
 
 class FakeTray:
@@ -30,6 +33,11 @@ class FakeTray:
     def notify(self, title, message):
         return True
 
+
+# Whoever uses the computer meanwhile clicks elsewhere and takes the focus, which rightly
+# closes the menu. Neither reaches this check; closing that way is checked on its own below.
+watch_clicks, close_if_unfocused = TrayMenu.watch_clicks, TrayMenu.close_if_unfocused
+TrayMenu.watch_clicks = TrayMenu.close_if_unfocused = lambda self: None
 
 root = tk.Tk()
 root.withdraw()
@@ -113,7 +121,8 @@ assert "Open Room AC Control" in menu_text() and "Waits until on" in menu_text()
 # Keyboard: Down moves through the rows, Escape closes.
 menu.step(1)
 assert menu.hover == "restore", menu.hover
-menu.canvas.event_generate("<Escape>")
+# Windows sends keys only to the focused window, so this runs what Escape is bound to.
+root.tk.eval(re.sub(r"%[#\w]", "0", menu.canvas.bind("<Escape>")))
 root.update()
 assert app.tray_menu is None and menu.closed
 
@@ -140,6 +149,33 @@ root.update()
 assert app.tray_menu.hover is None, app.tray_menu.hover
 app.set_busy(False)
 app.tray_menu.close()
+
+# Losing the focus closes the menu once it has had it; moving inside the menu does not.
+for focused, focus, closes in ((False, None, False), (True, "canvas", False), (True, None, True), (True, "root", True)):
+    app.open_tray_menu(900, 900)
+    menu = app.tray_menu
+    menu.focused = focused
+    widget = {"canvas": menu.canvas, "root": root}.get(focus)
+    with patch.object(menu.window, "focus_get", return_value=widget):
+        close_if_unfocused(menu)
+    assert menu.closed is closes, (focused, focus)
+    menu.close()
+
+# So does a click outside it, but not one inside or a pointer that only moves past.
+for pressed, inside, closes in ((True, False, True), (True, True, False), (False, False, False)):
+    app.open_tray_menu(900, 900)
+    root.update()
+    menu = app.tray_menu
+    corner = menu.window.winfo_rootx(), menu.window.winfo_rooty()
+
+    def cursor(reference, corner=corner, offset=5 if inside else -5):
+        reference._obj.x, reference._obj.y = corner[0] + offset, corner[1] + offset
+
+    user = SimpleNamespace(GetAsyncKeyState=lambda button, down=pressed: 0x8000 if down else 0, GetCursorPos=cursor)
+    with patch.object(ctypes, "windll", SimpleNamespace(user32=user)):
+        watch_clicks(menu)
+    assert menu.closed is closes, (pressed, inside)
+    menu.close()
 
 # A modal sheet's grab is lent to the menu, so its clicks work, and taken back when it closes.
 sheet = tk.Toplevel(root)

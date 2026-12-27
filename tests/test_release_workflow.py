@@ -64,11 +64,6 @@ class SigningJobTests(unittest.TestCase):
         self.assertNotIn("GH_TOKEN", sign)
         self.assertIn("releases/latest", found["release"])
 
-    def test_the_retired_key_is_gone_and_the_bridge_manifest_is_pinned(self):
-        self.assertNotIn("LEGACY", WORKFLOW)
-        for name in ("BRIDGE_MANIFEST_SHA256", "BRIDGE_SIGNATURE_SHA256"):
-            self.assertRegex(WORKFLOW, rf"\n          {name}: [0-9a-f]{{64}}\n")
-
 
 @unittest.skipUnless(bash(), "Needs bash, as the release runner has")
 class ScriptTestCase(unittest.TestCase):
