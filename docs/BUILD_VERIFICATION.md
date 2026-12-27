@@ -57,8 +57,9 @@ publisher or prove correspondence to the source. Inspect the executable with
 ## CI and attestations
 
 `.github/workflows/windows.yml` is the active Windows CI workflow. It runs
-offline tests, UI checks and portable packaging for pull requests and pushes to
-`main`. The workflow uses immutable action commit IDs, hash-verified installs,
+offline tests and UI checks beside portable packaging for pull requests and
+pushes to `main`; its `build` check passes only when both did, and nothing is
+signed or published without it. The workflow uses immutable action commit IDs, hash-verified installs,
 and read-only permissions for PR builds. Only the release job, which runs on
 `main` once the maintainer has approved signing, uses temporary write
 permissions for attestations and release assets. Editing workflows through the

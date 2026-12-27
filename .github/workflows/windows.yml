@@ -21,9 +21,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  build:
+  tests:
+    # Beside packaging, not before it, and on the same exact Python as the app ships with.
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,7 +39,7 @@ jobs:
       - name: Install
         run: |
           python -m venv .venv
-          .\.venv\Scripts\python.exe tools/install_dependencies.py --build --dev
+          .\.venv\Scripts\python.exe tools/install_dependencies.py --dev
       - name: Lint and formatting
         run: |
           .\.venv\Scripts\python.exe -m ruff check src tests tools
@@ -59,6 +60,22 @@ jobs:
           $code = $LASTEXITCODE
           Get-Content coverage.md | Add-Content $env:GITHUB_STEP_SUMMARY
           exit $code
+
+  package:
+    # The app ships with this Python, so its exact version is pinned, here and in `tests`.
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13.13'
+      - name: Install
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe tools/install_dependencies.py --build
       - name: Build portable release
         run: .\.venv\Scripts\python.exe tools/build_windows.py
       - name: Build installers (MSI and Setup.exe)
@@ -82,10 +99,26 @@ jobs:
             releases/RELEASE_NOTES.md
           if-no-files-found: error
 
+  build:
+    # main's rules require this check, so a pull request cannot merge, nor main publish,
+    # unless both jobs passed. It runs even when they fail or are cancelled: GitHub
+    # counts a skipped required check as passed.
+    if: always()
+    needs: [tests, package]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Tests and packaging passed
+        env:
+          RESULTS: ${{ needs.tests.result }} ${{ needs.package.result }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success" ]
+
   installer-update:
     # Installs the latest published release on a clean runner, updates it through the
     # app's own installer helper with this build's installer, then uninstalls it.
-    needs: build
+    needs: package
     runs-on: windows-latest
     timeout-minutes: 20
     strategy:
@@ -96,9 +129,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The check uses only the standard library, so the runner's own 3.13 will do. It
+      # starts at once, while installing another 3.13 takes about 45 seconds.
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.13.13'
+          python-version: '3.13'
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: Room-AC-Control-for-hOn-Windows-x64
